@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T02:07:50+05:30",
+  "updated": "2026-12-22T02:12:59+05:30",
   "note": "One entry per item. Append new material here; the pages read this file. type is one of: drill, app, pyq, notes, booklet, pib, digest, interview. date is YYYY-MM-DD. An item with no url lives in the private library: it is listed by title and date and is not linked.",
   "items": [
     {
@@ -188,7 +188,7 @@
       "subject": "Prelims",
       "type": "drill",
       "date": "2026-12-21",
-      "summary": "2,987 questions, offline, one at a time. Spaced repetition decides what comes back and a mastery map scores each subskill out of five.",
+      "summary": "3,015 questions, offline, one at a time. Spaced repetition decides what comes back and a mastery map scores each subskill out of five.",
       "url": "/drill/",
       "label": "On this site"
     },
