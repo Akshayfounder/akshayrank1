@@ -168,7 +168,21 @@
   }
 
   if (searchEl) {
-    searchEl.addEventListener("input", show);
+    var initial = null;
+    try {
+      initial = new URLSearchParams(window.location.search).get("q");
+    } catch (e) { initial = null; }
+    if (initial) searchEl.value = initial;
+
+    searchEl.addEventListener("input", function () {
+      show();
+      try {
+        var u = new URL(window.location.href);
+        if (searchEl.value.trim()) u.searchParams.set("q", searchEl.value.trim());
+        else u.searchParams.delete("q");
+        window.history.replaceState({}, "", u);
+      } catch (e) { /* older browsers: search still works, URL just does not update */ }
+    });
     searchEl.addEventListener("search", show);
   }
 

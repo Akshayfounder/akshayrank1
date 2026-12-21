@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-21T23:55:00+05:30",
+  "updated": "2026-12-21T23:58:00+05:30",
   "note": "One entry per item. Append new material here; the pages read this file. type is one of: drill, app, pyq, notes, booklet, pib, digest, interview. date is YYYY-MM-DD. An item with no url lives in the private library: it is listed by title and date and is not linked.",
   "items": [
     {
@@ -49,7 +49,7 @@
       "type": "pyq",
       "date": "2026-12-22",
       "summary": "The daily prelims set: previous-year questions worked with the elimination path, the trap and the source, plus the import file for the drill.",
-      "label": "phone PDF",
+      "label": "Phone PDF",
       "private": true
     },
     {
@@ -79,7 +79,7 @@
       "type": "booklet",
       "date": "2026-12-21",
       "summary": "The Forest Mains question bank rebuilt as phone booklets, one per paper, with the registers and cross-checks that keep the answers honest.",
-      "label": "Folder",
+      "label": "Library folder",
       "private": true
     },
     {
@@ -159,7 +159,7 @@
       "type": "notes",
       "date": "2026-12-19",
       "summary": "Notes from the C17 accelerator, kept as reference for the tools and methods this desk runs on.",
-      "label": "Folder",
+      "label": "Library folder",
       "private": true
     },
     {
