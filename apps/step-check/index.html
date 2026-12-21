@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step Check - find the step where the working goes wrong</title>
+<style>
+  :root {
+    --paper: #f5f2ea;
+    --ink: #181613;
+    --muted: #6b6458;
+    --line: #dcd3c2;
+    --card: #fffdf8;
+    --ok: #2c6642;
+    --bad: #a03c25;
+    --warn: #9a7620;
+    --accent: #24436b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { padding: 26px 24px 16px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 4px; font-family: Georgia, serif; font-size: 29px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 64ch; }
+  main { max-width: 1080px; margin: 0 auto; padding: 20px 24px 48px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  textarea { width: 100%; min-height: 240px; resize: vertical; padding: 12px;
+    border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink);
+    font: 14.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button { font: inherit; padding: 9px 16px; border-radius: 9px; border: 1px solid var(--ink);
+    background: var(--ink); color: var(--paper); cursor: pointer; }
+  button.secondary { background: transparent; color: var(--ink); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  h3 { margin: 16px 0 8px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  ol.steps { list-style: none; margin: 0; padding: 0; }
+  ol.steps li { border-top: 1px solid var(--line); padding: 10px 0; }
+  ol.steps li:first-child { border-top: 0; }
+  .line { font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); margin-right: 6px; }
+  .tag.ok { color: var(--ok); border-color: #c3d9c8; background: #eff7f1; }
+  .tag.bad { color: var(--bad); border-color: #e6c4bb; background: #fdf1ee; }
+  .tag.warn { color: var(--warn); border-color: #e6d8b3; background: #fbf6e9; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .summary { font-size: 15px; margin: 0 0 12px; }
+  .ai { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  input[type=password], input[type=text] { font: inherit; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: var(--ink); }
+  #key { min-width: 230px; flex: 1; }
+  #model { min-width: 240px; }
+  #aiOut { white-space: pre-wrap; margin-top: 12px; font-size: 15px; }
+  footer { color: var(--muted); font-size: 13px; max-width: 1080px; margin: 0 auto; padding: 0 24px 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Step Check</h1>
+  <p>Paste a worked solution, one step per line. Every line of arithmetic is checked in the page, and an AI reads the reasoning to name the first step where the working stops being right. The arithmetic check needs no key and no network.</p>
+</header>
+
+<main>
+  <div class="grid">
+    <section class="card">
+      <label for="work">Your working</label>
+      <p class="hint">One step per line. Keep the numbers and the "=" in, so each line can be checked.</p>
+      <textarea id="work" spellcheck="false" placeholder="v = u + at&#10;v = 0 + 9.8 * 4&#10;v = 39.2 m/s&#10;KE = 0.5 * 70 * 39.2^2&#10;KE = 0.5 * 70 * 1536.64&#10;KE = 53,782 J"></textarea>
+      <div class="row">
+        <button id="check">Check the steps</button>
+        <button class="secondary" id="sample">Load a sample</button>
+        <button class="secondary" id="clear">Clear</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0">Arithmetic</h3>
+      <p class="summary" id="summary">Nothing checked yet.</p>
+      <ol class="steps" id="steps"></ol>
+
+      <div class="ai">
+        <h3 style="margin-top:0">Reasoning (AI, optional)</h3>
+        <p class="hint">Sends your working to OpenRouter with your own key. Nothing is sent unless you press the button. The key stays in this browser.</p>
+        <div class="row" style="margin-top:0">
+          <input type="password" id="key" placeholder="OpenRouter API key (sk-or-...)" autocomplete="off">
+          <input type="text" id="model" list="models" value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free" spellcheck="false">
+          <datalist id="models">
+            <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"></option>
+            <option value="nvidia/nemotron-3.5-lightning:free"></option>
+            <option value="liquid/lfm-3-1.7b:free"></option>
+            <option value="z-ai/glm-5.3:free"></option>
+          </datalist>
+          <button class="secondary" id="ask">Check the reasoning</button>
+          <button class="secondary" id="forget">Forget key</button>
+        </div>
+        <div id="aiOut"></div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>Arithmetic is checked exactly as written, with a small expression parser in the page: no <code>eval</code>, no model, no network. It cannot check algebra, units or whether the right formula was chosen, which is why the reasoning layer exists and why it is optional. A wrong formula with correct arithmetic will pass the first check and only the AI layer will catch it.</p>
+</footer>
+
+<script src="checker.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function run() {
+    var lines = $("work").value.split(/\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l.length > 0; });
+    var list = $("steps");
+    list.innerHTML = "";
+    var ok = 0, bad = 0, skip = 0, carried = {};
+
+    lines.forEach(function (line, i) {
+      var res = checkLine(line, carried);
+      var li = document.createElement("li");
+      var tag = document.createElement("span");
+      var code = document.createElement("div");
+      code.className = "line";
+      code.textContent = (i + 1) + ".  " + line;
+
+      if (res.kind === "ok") {
+        ok++;
+        tag.className = "tag ok";
+        tag.textContent = "arithmetic ok";
+        li.appendChild(tag);
+        li.appendChild(code);
+      } else if (res.kind === "bad") {
+        bad++;
+        tag.className = "tag bad";
+        tag.textContent = "arithmetic wrong";
+        var note = document.createElement("div");
+        note.className = "note";
+        note.textContent = "This should be " + fmt(res.computed) + ", not " + fmt(res.stated) + ".";
+        li.appendChild(tag);
+        li.appendChild(code);
+        li.appendChild(note);
+      } else if (res.kind === "carried") {
+        tag.className = "tag warn";
+        tag.textContent = "computed";
+        var note3 = document.createElement("div");
+        note3.className = "note";
+        note3.textContent = res.name + " carries " + fmt(res.value) + " from here.";
+        li.appendChild(tag);
+        li.appendChild(code);
+        li.appendChild(note3);
+      } else {
+        skip++;
+        tag.className = "tag warn";
+        tag.textContent = "not checkable";
+        var note2 = document.createElement("div");
+        note2.className = "note";
+        note2.textContent = res.reason;
+        li.appendChild(tag);
+        li.appendChild(code);
+        li.appendChild(note2);
+      }
+      list.appendChild(li);
+    });
+
+    var s2 = $("summary");
+    if (!lines.length) { s2.textContent = "Nothing checked yet."; return; }
+    s2.textContent = bad === 0
+      ? lines.length + " steps read: every line of arithmetic that can be checked, checks out. Arithmetic alone does not prove the reasoning."
+      : lines.length + " steps read: " + bad + (bad === 1 ? " line of arithmetic is wrong" : " lines of arithmetic are wrong") +
+        ", " + ok + " check out. The wrong one is marked in red.";
+  }
+
+  // ---------- AI reasoning layer ----------
+  var KEY_STORE = "step-check-key";
+  try { var saved = localStorage.getItem(KEY_STORE); if (saved) $("key").value = saved; } catch (e) {}
+
+  $("forget").addEventListener("click", function () {
+    try { localStorage.removeItem(KEY_STORE); } catch (e) {}
+    $("key").value = "";
+    $("aiOut").textContent = "Key forgotten.";
+  });
+
+  function buildPrompt(work) {
+    return [
+      "A student has written a worked solution, one step per line. Your job is to find the FIRST step where the reasoning stops being correct.",
+      "",
+      "WORKING:",
+      work.slice(0, 1800),
+      "",
+      "Reply with one JSON object and nothing else, no prose and no reasoning:",
+      '{"first_wrong_step": <line number or 0 if the working is sound>, "why": "one sentence", "fix": "one sentence", "confidence": "high|medium|low"}',
+      "Judge the physics, chemistry or maths itself: the formula chosen, the units, the algebra. Do not report arithmetic that is already correct as wrong. Keep \"why\" and \"fix\" under 20 words each. Do not narrate your reasoning."
+    ].join("\n");
+  }
+
+  function parseJSONish(text) {
+    if (!text) return null;
+    var idx = text.lastIndexOf("{");
+    var tries = 0;
+    while (idx >= 0 && tries < 30) {
+      tries++;
+      var end = matchBrace(text, idx);
+      if (end > idx) {
+        try {
+          var obj = JSON.parse(text.slice(idx, end + 1));
+          if (obj && (obj.first_wrong_step !== undefined || obj.why || obj.fix)) return obj;
+        } catch (e) {}
+      }
+      idx = text.lastIndexOf("{", idx - 1);
+    }
+    return null;
+  }
+
+  function matchBrace(text, start) {
+    var depth = 0, inStr = false, esc = false;
+    for (var i = start; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (inStr) {
+        if (esc) esc = false;
+        else if (c === "\\") esc = true;
+        else if (c === '"') inStr = false;
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+  }
+
+  $("ask").addEventListener("click", function () {
+    var work = $("work").value.trim();
+    var key = $("key").value.trim();
+    var out = $("aiOut");
+    if (!work) { out.textContent = "Paste your working first."; return; }
+    if (!key) { out.textContent = "Add an OpenRouter key, or use Check the steps, which needs no key."; return; }
+    try { localStorage.setItem(KEY_STORE, key); } catch (e) {}
+
+    var btn = $("ask");
+    btn.disabled = true;
+    out.textContent = "Reading the working...";
+
+    fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({
+        model: $("model").value.trim(),
+        messages: [
+          { role: "system", content: "You mark worked solutions and answer in JSON only." },
+          { role: "user", content: buildPrompt(work) }
+        ],
+        temperature: 0.1,
+        max_tokens: 2400,
+        response_format: { type: "json_object" }
+      })
+    }).then(function (res) {
+      return res.text().then(function (body) {
+        if (!res.ok) throw new Error("HTTP " + res.status + ": " + body.slice(0, 200));
+        return JSON.parse(body);
+      });
+    }).then(function (payload) {
+      var msg = payload && payload.choices && payload.choices[0] && payload.choices[0].message;
+      var text = (msg && (msg.content || msg.reasoning)) || "";
+      var data = parseJSONish(text);
+      if (!data) {
+        out.textContent = "The model did not return usable JSON. Raw reply:\n\n" + text.slice(0, 700);
+        return;
+      }
+      out.innerHTML = "";
+      var head = document.createElement("p");
+      var step = Number(data.first_wrong_step);
+      head.innerHTML = "<b>AI read:</b> " + (step > 0 ? "the first problem is at step " + step : "no wrong step found") +
+        (data.confidence ? " (" + String(data.confidence) + " confidence)" : "");
+      out.appendChild(head);
+      if (data.why) { var p1 = document.createElement("p"); p1.textContent = "Why: " + data.why; out.appendChild(p1); }
+      if (data.fix) { var p2 = document.createElement("p"); p2.textContent = "Fix: " + data.fix; out.appendChild(p2); }
+    }).catch(function (err) {
+      out.textContent = "AI check failed: " + err.message + "\nThe arithmetic check above still works without a key.";
+    }).then(function () { btn.disabled = false; });
+  });
+
+  // ---------- sample ----------
+  var SAMPLE = [
+    "v = u + at",
+    "v = 0 + 9.8 * 4",
+    "v = 39.2 m/s",
+    "KE = 0.5 * m * v^2",
+    "KE = 0.5 * 70 * 39.2^2",
+    "KE = 0.5 * 70 * 1536.64",
+    "KE = 107,564 J",
+    "P = KE / t",
+    "P = 107564 / 2",
+    "P = 53,782 W"
+  ].join("\n");
+
+  $("sample").addEventListener("click", function () { $("work").value = SAMPLE; run(); });
+  $("clear").addEventListener("click", function () {
+    $("work").value = "";
+    $("steps").innerHTML = "";
+    $("summary").textContent = "Nothing checked yet.";
+    $("aiOut").textContent = "";
+  });
+  $("check").addEventListener("click", run);
+
+  $("work").value = SAMPLE;
+  run();
+})();
+</script>
+</body>
+</html>

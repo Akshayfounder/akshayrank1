@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next Pass - what to review today, from your own notes</title>
+<style>
+  :root {
+    --paper: #f6f3ec;
+    --ink: #191713;
+    --muted: #6c6559;
+    --line: #ddd4c4;
+    --card: #fffdf8;
+    --due: #a8442a;
+    --learning: #b8862b;
+    --mastered: #2f6b46;
+    --accent: #26456f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  header { padding: 26px 24px 16px; border-bottom: 1px solid var(--line); }
+  h1 { margin: 0 0 4px; font-family: Georgia, serif; font-size: 29px; letter-spacing: -0.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 62ch; }
+  main { max-width: 1120px; margin: 0 auto; padding: 20px 24px 48px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 18px; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 18px;
+  }
+  .big { display: flex; align-items: baseline; gap: 10px; }
+  .big b { font-family: Georgia, serif; font-size: 46px; line-height: 1; }
+  .big span { color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; padding: 9px 16px; border-radius: 9px;
+    border: 1px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--ink); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 18px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  textarea {
+    width: 100%; min-height: 180px; resize: vertical; padding: 12px;
+    border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink);
+    font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  h3 { margin: 16px 0 8px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  /* card view */
+  #study { display: none; }
+  .prompt { font-size: 20px; line-height: 1.6; font-family: Georgia, serif; margin: 6px 0 16px; }
+  .prompt em { font-style: normal; border-bottom: 2px solid var(--ink); padding: 0 26px; }
+  #answer {
+    width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 9px; background: #fff; color: var(--ink);
+  }
+  .feedback { margin-top: 12px; font-size: 15px; min-height: 24px; }
+  .ok { color: var(--mastered); }
+  .no { color: var(--due); }
+  .near { color: var(--learning); }
+  /* diagram */
+  #map { width: 100%; height: 260px; display: block; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .pill.due { color: var(--due); border-color: #e4c3ba; background: #fdf1ee; }
+  .pill.learning { color: var(--learning); border-color: #e8d7ae; background: #fdf7e9; }
+  .pill.mastered { color: var(--mastered); border-color: #c4dbc9; background: #eff7f1; }
+  footer { color: var(--muted); font-size: 13px; max-width: 1120px; margin: 0 auto; padding: 0 24px 40px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Next Pass</h1>
+  <p>Paste a page of your notes. The page turns its key ideas into recall cards, schedules each one on its own date, and answers a single question at the top: how much is due today. Everything runs in this file.</p>
+</header>
+
+<main>
+  <div class="topbar">
+    <div class="big"><b id="dueCount">0</b><span id="dueLabel">ideas due today</span></div>
+    <div class="row">
+      <button id="start" disabled>Start the pass</button>
+      <button class="secondary" id="export">Export mastery sheet</button>
+      <button class="secondary" id="reset">Reset progress</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div id="setup">
+        <label for="notes">Your notes</label>
+        <p class="hint">One page at a time. The page picks the ideas worth recalling, and the sentence each one lives in.</p>
+        <textarea id="notes" spellcheck="false" placeholder="Paste a page of notes here..."></textarea>
+        <div class="row" style="margin-top:12px">
+          <button id="build">Build cards</button>
+          <button class="secondary" id="sample">Load a sample page</button>
+          <span class="hint" id="buildStat" style="margin:0"></span>
+        </div>
+      </div>
+
+      <div id="study">
+        <h3 style="margin-top:0" id="cardMeta">Card</h3>
+        <div class="prompt" id="prompt"></div>
+        <input id="answer" autocomplete="off" spellcheck="false" placeholder="Type the missing idea, then press Enter">
+        <div class="row" style="margin-top:12px">
+          <button id="submit">Check</button>
+          <button class="secondary" id="reveal">Show answer</button>
+          <button class="secondary" id="stop">Stop</button>
+        </div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0">Idea map</h3>
+      <p class="hint">Two ideas are joined when they appear in the same sentence of your notes. Colour is the card's state.</p>
+      <svg id="map" viewBox="0 0 420 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of the ideas in your notes"></svg>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--due)"></i>due</span>
+        <span><i class="dot" style="background:var(--learning)"></i>learning</span>
+        <span><i class="dot" style="background:var(--mastered)"></i>mastered</span>
+      </div>
+
+      <h3>Cards</h3>
+      <table>
+        <thead><tr><th>Idea</th><th>Next due</th><th>State</th></tr></thead>
+        <tbody id="cardTable"><tr><td colspan="3" class="hint">No cards yet.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <p>Recall is graded on your typed answer, word by word, not by a model: the tool checks whether the idea came back, not whether the sentence was elegant. A card you get right moves further out in time, one you miss comes back tomorrow. Nothing leaves the page; the mastery sheet is built here and downloaded by you.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var DAY = 86400000;
+  var STORE = "next-pass-v1";
+
+  var STOP = ("a an the and or but if then than that this these those of to in on for with without by from as at is are was were be been being it its " +
+    "you your yours i we they he she them his her our their not no nor do does did done have has had will would can could should may might must " +
+    "about into over under more most less least such only also just very too so because while when where which who whom what how why all any each " +
+    "other some there here up down out off again further once both few many much own same s t don now one two three first next last new well even " +
+    "still yet ever feel feels felt score scores scored good bad better worse thing things way ways make makes made use uses used").split(/\s+/);
+
+  var STOP_SET = {};
+  STOP.forEach(function (w) { STOP_SET[w] = true; });
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function tokens(text) {
+    return String(text || "").toLowerCase().replace(/[^a-z0-9'\s-]/g, " ").split(/\s+/).filter(function (w) { return w.length > 0; });
+  }
+
+  function stem(w) {
+    w = w.replace(/'s$/, "");
+    if (w.length > 5 && /ing$/.test(w)) return w.slice(0, -3);
+    if (w.length > 4 && /ied$/.test(w)) return w.slice(0, -3) + "y";
+    if (w.length > 4 && /ed$/.test(w)) return w.slice(0, -2);
+    if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3) + "y";
+    if (w.length > 4 && /es$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+
+  function isContent(w) { return w.length >= 3 && !STOP_SET[w] && !/^\d+$/.test(w); }
+
+  function sentences(text) {
+    return String(text || "")
+      .split(/(?<=[.!?])\s+|\n+/)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.split(/\s+/).length >= 6; });
+  }
+
+  // Key ideas: repeated two-word phrases first, then the long words that carry a
+  // page. Each idea keeps the sentence it came from, because that sentence is the
+  // card: the idea is blanked out of its own context.
+  function extractIdeas(text) {
+    var sents = sentences(text);
+    var uni = {}, bi = {}, i, j;
+    for (i = 0; i < sents.length; i++) {
+      var toks = tokens(sents[i]);
+      for (j = 0; j < toks.length; j++) {
+        var w = toks[j];
+        if (isContent(w)) uni[w] = (uni[w] || 0) + 1;
+        if (j < toks.length - 1) {
+          var a = toks[j], b = toks[j + 1];
+          if (isContent(a) && isContent(b)) {
+            var k = a + " " + b;
+            bi[k] = (bi[k] || 0) + 1;
+          }
+        }
+      }
+    }
+
+    var ideas = [];
+    Object.keys(bi).forEach(function (k) {
+      if (bi[k] < 2) return;
+      var parts = k.split(" ");
+      var longest = Math.max(parts[0].length, parts[1].length);
+      if (longest < 5) return;
+      ideas.push({ text: k, parts: parts, weight: bi[k] * 1.4 + (longest - 5) * 0.5 });
+    });
+    ideas.sort(function (x, y) { return y.weight - x.weight; });
+    ideas = ideas.slice(0, 6);
+
+    var used = {};
+    ideas.forEach(function (t) { t.parts.forEach(function (p) { used[p] = true; }); });
+
+    Object.keys(uni).forEach(function (k) {
+      if (used[k]) return;
+      ideas.push({ text: k, parts: [k], weight: uni[k] + Math.max(0, k.length - 6) * 0.6 });
+    });
+    ideas.sort(function (x, y) { return y.weight - x.weight; });
+
+    var picked = ideas.slice(0, 12);
+    var out = [];
+    picked.forEach(function (idea) {
+      // The card is the sentence the idea lives in, so pick the sentence that
+      // gives the idea the most context, not merely the first one that has it.
+      var best = -1, bestLen = -1;
+      for (var s = 0; s < sents.length; s++) {
+        var low = sents[s].toLowerCase();
+        if (low.indexOf(idea.text) < 0) continue;
+        var len = sents[s].split(/\s+/).length;
+        if (len >= 7 && len > bestLen) { best = s; bestLen = len; }
+        else if (best < 0 && len > bestLen) { best = s; bestLen = len; }
+      }
+      if (best >= 0) {
+        out.push({
+            term: idea.text,
+            parts: idea.parts,
+            sentence: sents[best],
+            interval: 0,
+            due: today(),
+            right: 0,
+            wrong: 0,
+            seen: 0
+        });
+      }
+    });
+    return out;
+  }
+
+  function today() {
+    var d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function blankSentence(sentence, term) {
+    var re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    return sentence.replace(re, "____");
+  }
+
+  function normalise(s) {
+    return tokens(s).map(stem).filter(function (w) { return w.length > 0; });
+  }
+
+  // Grading: every part of the idea has to come back. A one-letter slip on a
+  // single word still counts, because the idea is what matters.
+  function grade(answer, card) {
+    var got = normalise(answer);
+    if (!got.length) return "wrong";
+    var needed = card.parts.map(stem);
+    var matched = 0, near = false;
+    needed.forEach(function (n) {
+      for (var i = 0; i < got.length; i++) {
+        if (got[i] === n) { matched++; return; }
+        if (n.length > 5 && Math.abs(got[i].length - n.length) <= 1 && edit1(got[i], n)) { matched++; near = true; return; }
+      }
+    });
+    if (matched === needed.length) return near ? "close" : "right";
+    return "wrong";
+  }
+
+  function edit1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    var i = 0, j = 0, diff = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    return true;
+  }
+
+  // ---------- state ----------
+  var cards = [];
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.cards) cards = parsed.cards;
+      }
+    } catch (e) { cards = []; }
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify({ cards: cards })); } catch (e) {}
+  }
+
+  function state(card) {
+    if (card.seen === 0) return "due";
+    if (card.due <= today()) return "due";
+    if (card.right >= 2) return "mastered";
+    return "learning";
+  }
+
+  function dueToday() {
+    return cards.filter(function (c) { return c.due <= today(); }).length;
+  }
+
+  function renderTop() {
+    var n = dueToday();
+    $("dueCount").textContent = n;
+    $("dueLabel").textContent = n === 1 ? "idea due today" : "ideas due today";
+    $("start").disabled = n === 0;
+  }
+
+  function renderTable() {
+    var body = $("cardTable");
+    if (!cards.length) {
+      body.innerHTML = '<tr><td colspan="3" class="hint">No cards yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = "";
+    cards.forEach(function (c) {
+      var tr = document.createElement("tr");
+      var name = document.createElement("td");
+      name.textContent = c.term;
+      var due = document.createElement("td");
+      due.textContent = c.due <= today() ? "today" : new Date(c.due).toLocaleDateString();
+      var st = document.createElement("td");
+      var s = state(c);
+      var pill = document.createElement("span");
+      pill.className = "pill " + s;
+      pill.textContent = s;
+      st.appendChild(pill);
+      tr.appendChild(name); tr.appendChild(due); tr.appendChild(st);
+      body.appendChild(tr);
+    });
+  }
+
+  function renderMap() {
+    var svg = $("map");
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    if (!cards.length) return;
+
+    var W = 420, H = 260, cx = W / 2, cy = H / 2, r = Math.min(W, H) / 2 - 58;
+    var pos = cards.map(function (c, i) {
+      var a = (i / cards.length) * Math.PI * 2 - Math.PI / 2;
+      return { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+    });
+
+    // edges: two ideas that share a sentence in the notes
+    function words(c) { return c.parts.map(stem); }
+    for (var i = 0; i < cards.length; i++) {
+      for (var j = i + 1; j < cards.length; j++) {
+        var shared = false;
+        var a = words(cards[i]), b = words(cards[j]);
+        var sentA = cards[i].sentence.toLowerCase(), sentB = cards[j].sentence.toLowerCase();
+        if (sentA === sentB) shared = true;
+        else {
+          for (var x = 0; x < b.length && !shared; x++) if (sentA.indexOf(b[x]) >= 0) shared = true;
+        }
+        if (!shared) continue;
+        var line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", pos[i].x); line.setAttribute("y1", pos[i].y);
+        line.setAttribute("x2", pos[j].x); line.setAttribute("y2", pos[j].y);
+        line.setAttribute("stroke", "#ded5c5");
+        line.setAttribute("stroke-width", "1.2");
+        svg.appendChild(line);
+      }
+    }
+
+    var colours = { due: "#a8442a", learning: "#b8862b", mastered: "#2f6b46" };
+    cards.forEach(function (c, i) {
+      var g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      var circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      circle.setAttribute("cx", pos[i].x);
+      circle.setAttribute("cy", pos[i].y);
+      circle.setAttribute("r", 9);
+      circle.setAttribute("fill", colours[state(c)]);
+      circle.setAttribute("stroke", "#fffdf8");
+      circle.setAttribute("stroke-width", "2");
+      g.appendChild(circle);
+
+      // Labels sit outside the ring on their own radius, so two neighbours
+      // never land on top of each other.
+      var ang = (i / cards.length) * Math.PI * 2 - Math.PI / 2;
+      var lx = cx + Math.cos(ang) * (r + 26);
+      var ly = cy + Math.sin(ang) * (r + 26) + 4;
+      var label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      var short = c.term.length > 16 ? c.term.slice(0, 15) + "…" : c.term;
+      label.textContent = short;
+      label.setAttribute("x", lx);
+      label.setAttribute("y", ly);
+      label.setAttribute("text-anchor", Math.cos(ang) > 0.3 ? "start" : (Math.cos(ang) < -0.3 ? "end" : "middle"));
+      label.setAttribute("font-size", "10.5");
+      label.setAttribute("fill", "#6c6559");
+      g.appendChild(label);
+      svg.appendChild(g);
+    });
+  }
+
+  function renderAll() { renderTop(); renderTable(); renderMap(); }
+
+  // ---------- study session ----------
+  var queue = [], current = null;
+
+  function startSession() {
+    queue = cards.filter(function (c) { return c.due <= today(); });
+    if (!queue.length) return;
+    $("setup").style.display = "none";
+    $("study").style.display = "block";
+    nextCard();
+  }
+
+  function nextCard() {
+    if (!queue.length) {
+      stopSession(true);
+      return;
+    }
+    current = queue.shift();
+    $("cardMeta").textContent = "Card - " + current.term;
+    $("prompt").innerHTML = blankSentence(current.sentence, current.term).replace(/____/, "<em>&nbsp;</em>");
+    $("answer").value = "";
+    $("feedback").textContent = "";
+    $("feedback").className = "feedback";
+    $("answer").focus();
+  }
+
+  function submitAnswer() {
+    if (!current) return;
+    var value = $("answer").value.trim();
+    if (!value) return;
+    var result = grade(value, current);
+    current.seen += 1;
+    var fb = $("feedback");
+
+    if (result === "right" || result === "close") {
+      current.right += 1;
+      current.interval = current.interval < 1 ? 1 : Math.min(current.interval * 2, 60);
+      current.due = today() + current.interval * DAY;
+      fb.className = "feedback ok";
+      fb.textContent = (result === "close" ? "Close enough. " : "Right. ") +
+        "Back in " + current.interval + (current.interval === 1 ? " day." : " days.");
+    } else {
+      current.wrong += 1;
+      current.interval = 0;
+      current.due = today() + DAY;
+      fb.className = "feedback no";
+      fb.textContent = "Not yet. The idea was \"" + current.term + "\". It comes back tomorrow, and once more in this pass.";
+      queue.push(current); // see it again before the pass ends
+    }
+    save();
+    renderAll();
+    setTimeout(nextCard, result === "wrong" ? 1800 : 1100);
+  }
+
+  function stopSession(finished) {
+    $("study").style.display = "none";
+    $("setup").style.display = "block";
+    current = null;
+    queue = [];
+    renderAll();
+    if (finished) {
+      $("buildStat").textContent = dueToday() === 0 ? "Pass finished. Nothing due until the next date." : "";
+    }
+  }
+
+  // ---------- mastery sheet ----------
+  function masterySheet() {
+    var rows = cards.map(function (c) {
+      return "<tr><td>" + esc(c.term) + "</td><td>" + c.right + "</td><td>" + c.wrong + "</td><td>" +
+        (c.due <= today() ? "today" : new Date(c.due).toLocaleDateString()) + "</td><td>" + state(c) + "</td></tr>";
+    }).join("");
+    var mastered = cards.filter(function (c) { return state(c) === "mastered"; }).length;
+    var pct = cards.length ? Math.round((mastered / cards.length) * 100) : 0;
+    return "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Mastery sheet</title>" +
+      "<style>body{font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;margin:36px;color:#191713}" +
+      "h1{font-family:Georgia,serif;font-size:26px;margin:0 0 4px}p{color:#6c6559;margin:0 0 18px}" +
+      "table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #ddd4c4}" +
+      "th{color:#6c6559;font-weight:600}.n{font-family:Georgia,serif;font-size:38px}</style></head><body>" +
+      "<h1>Mastery sheet</h1><p>Generated " + new Date().toLocaleString() + " by Next Pass, from this page's own notes.</p>" +
+      "<p class=\"n\">" + pct + "% mastered</p><p>" + mastered + " of " + cards.length +
+      " ideas are on a review date at least four days out.</p>" +
+      "<table><thead><tr><th>Idea</th><th>Right</th><th>Missed</th><th>Next due</th><th>State</th></tr></thead><tbody>" +
+      rows + "</tbody></table></body></html>";
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function download() {
+    if (!cards.length) { $("buildStat").textContent = "Build cards first."; return; }
+    var html = masterySheet();
+    var blob = new Blob([html], { type: "text/html" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mastery-sheet.html";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- sample ----------
+  var SAMPLE = [
+    "Spaced repetition and the forgetting curve",
+    "",
+    "Memory for a fact decays roughly exponentially after you learn it. Ebbinghaus measured this decay and called the shape the forgetting curve. The curve is steep at first, so most of a new fact is gone within a day if nothing is done with it.",
+    "",
+    "Retrieval is what flattens the curve. Each time you pull a fact out of memory without looking, the decay slows and the next review can wait longer. Recognition is weaker than retrieval, because reading a page again only gives familiarity and familiarity is not recall.",
+    "",
+    "That is why a review schedule spaces the intervals out: one day, three days, a week, then a fortnight. The interval is set so the fact is on the edge of being forgotten when you return to it. If the review is too early the effort is wasted, and if it is too late the fact has to be learned again.",
+    "",
+    "Interleaving is the other half of the method. Mixing topics in one session feels worse than blocking them, and it scores worse on the same day, but it scores better a week later because each switch forces you to choose a method rather than repeat the last one."
+  ].join("\n");
+
+  // ---------- wiring ----------
+  $("sample").addEventListener("click", function () { $("notes").value = SAMPLE; });
+
+  $("build").addEventListener("click", function () {
+    var text = $("notes").value.trim();
+    if (!text) { $("buildStat").textContent = "Paste your notes first."; return; }
+    var fresh = extractIdeas(text);
+    if (!fresh.length) { $("buildStat").textContent = "No ideas found. Try a fuller page."; return; }
+
+    // keep progress for ideas already seen
+    var old = {};
+    cards.forEach(function (c) { old[c.term] = c; });
+    cards = fresh.map(function (c) { return old[c.term] || c; });
+
+    save();
+    renderAll();
+    $("buildStat").textContent = cards.length + " cards built from " + sentences(text).length + " sentences.";
+  });
+
+  $("start").addEventListener("click", startSession);
+  $("submit").addEventListener("click", submitAnswer);
+  $("answer").addEventListener("keydown", function (e) { if (e.key === "Enter") submitAnswer(); });
+  $("reveal").addEventListener("click", function () {
+    if (!current) return;
+    $("feedback").className = "feedback near";
+    $("feedback").textContent = "The idea is \"" + current.term + "\".";
+  });
+  $("stop").addEventListener("click", function () { stopSession(false); });
+  $("export").addEventListener("click", download);
+  $("reset").addEventListener("click", function () {
+    cards = [];
+    save();
+    renderAll();
+    $("buildStat").textContent = "Progress cleared.";
+  });
+
+  load();
+  if (cards.length) {
+    $("buildStat").textContent = cards.length + " cards restored from this browser.";
+  }
+  renderAll();
+})();
+</script>
+</body>
+</html>

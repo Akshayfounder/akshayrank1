@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week Plan — turn topics and hours into a dated revision schedule</title>
+<style>
+  :root{--bg:#0c1015;--panel:#151c24;--panel2:#1b2430;--line:#28323f;--ink:#e9eef4;--muted:#8b98a8;--accent:#8fd07a;--warn:#f0a35e;--bad:#e8667a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:1000px;margin:0 auto;padding:24px 20px 4px}
+  h1{margin:0;font-size:21px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+  main{max-width:1000px;margin:0 auto;padding:10px 20px 70px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+  button{font:inherit;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:9px 14px;cursor:pointer}
+  button.primary{background:var(--accent);color:#08160a;border-color:transparent;font-weight:600}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  input,textarea{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit}
+  textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+  .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+  table{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:500;font-size:12.5px}
+  td.day{white-space:nowrap;color:var(--muted);width:110px}
+  .slot{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:7px;padding:3px 8px;margin:2px 4px 2px 0;background:var(--panel2)}
+  .slot.review{border-color:var(--accent);color:var(--accent)}
+  .slot.rest{color:var(--muted);border-style:dashed}
+  .muted{color:var(--muted)}
+  .err{color:var(--bad)}
+  .ok{color:var(--accent)}
+  .hidden{display:none}
+  .summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .stat b{display:block;font-size:18px}
+  .stat span{color:var(--muted);font-size:11.5px}
+  code{background:#0a0e12;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Week Plan</h1>
+  <div class="sub">Topics, hours and a date go in. A dated revision schedule comes out, spaced, with the reviews already booked and a calendar file you can import.</div>
+</header>
+<main>
+
+  <section class="card">
+    <div class="grid2">
+      <div>
+        <label for="topics">Topics, one per line. Add a weight after a comma if one matters more (1 to 3).</label>
+        <textarea id="topics" spellcheck="false">Photosynthesis — light reactions, 3
+Plant hormones, 2
+Water potential, 2
+Mineral nutrition, 1
+Plant anatomy, 1</textarea>
+        <label for="hours">Hours you actually have, one per day, starting today</label>
+        <input id="hours" value="2, 1.5, 0, 2, 1, 2.5, 1">
+        <label for="start">Start date</label>
+        <input id="start" type="date">
+        <label for="exam">Exam date (the plan stops here)</label>
+        <input id="exam" type="date">
+      </div>
+      <div>
+        <label for="slot">Session length</label>
+        <input id="slot" value="45" type="number" min="15" max="120" step="5">
+        <label>Rules this planner follows</label>
+        <div class="muted" style="font-size:13px;line-height:1.7">
+          1. A day with no hours gets nothing, not a catch-up.<br>
+          2. Every topic is first seen before it is reviewed.<br>
+          3. A review lands 1, 3 and 7 days after the first pass, if there is room before the exam.<br>
+          4. The heaviest topic goes first while the week is still fresh.<br>
+          5. A day is never filled past the hours you gave it.<br>
+          6. Nothing is scheduled after the exam date.
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="plan">Build the plan</button>
+          <button class="ghost" id="example">Reset to example</button>
+          <span class="muted" id="status"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="out">
+    <div class="row" style="justify-content:space-between">
+      <strong id="outTitle">Plan</strong>
+      <div class="row">
+        <button class="ghost" id="ics">Download calendar (.ics)</button>
+        <button class="ghost" id="copy">Copy as text</button>
+      </div>
+    </div>
+    <div class="summary">
+      <div class="stat"><b id="sSessions">0</b><span>sessions</span></div>
+      <div class="stat"><b id="sHours">0</b><span>hours used</span></div>
+      <div class="stat"><b id="sReviews">0</b><span>reviews booked</span></div>
+      <div class="stat"><b id="sLeft">0</b><span>topics not first-seen</span></div>
+    </div>
+    <table id="table">
+      <thead><tr><th>Day</th><th>Plan</th><th>Hours</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="muted" id="notes" style="margin-top:12px;font-size:13px"></div>
+  </section>
+
+</main>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var REVIEW_GAPS = [1, 3, 7];
+  var plan = [];
+
+  function fmt(d){
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+  function todayISO(){
+    return fmt(new Date());
+  }
+  function addDays(iso, n){
+    var d = new Date(iso + "T00:00:00");
+    d.setDate(d.getDate() + n);
+    return fmt(d);
+  }
+  function dayName(iso){
+    return new Date(iso + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" });
+  }
+
+  function parseTopics(text){
+    return text.split("\n").map(function(line){
+      var parts = line.split(",");
+      var name = (parts[0] || "").trim();
+      var weight = parseInt((parts[1] || "2").trim(), 10);
+      if (isNaN(weight) || weight < 1) weight = 2;
+      if (weight > 3) weight = 3;
+      return name ? { name: name, weight: weight } : null;
+    }).filter(Boolean);
+  }
+
+  function parseHours(text){
+    return text.split(",").map(function(h){ var n = parseFloat(h.trim()); return isNaN(n) ? 0 : Math.max(0, n); });
+  }
+
+  function build(){
+    var topics = parseTopics($("topics").value);
+    var hours = parseHours($("hours").value);
+    var start = $("start").value || todayISO();
+    var exam = $("exam").value;
+    var slotMinutes = Math.max(15, Math.min(120, parseInt($("slot").value || "45", 10)));
+    var slotHours = slotMinutes / 60;
+
+    if(!topics.length){ return { error: "Add at least one topic." }; }
+    if(!hours.some(function(h){ return h > 0; })){ return { error: "Every day is zero hours, so there is nothing to plan." }; }
+
+    var days = [];
+    hours.forEach(function(h, i){
+      var iso = addDays(start, i);
+      if(exam && iso > exam) return;
+      days.push({ date: iso, budget: h, used: 0, items: [] });
+    });
+    if(!days.length){ return { error: "The exam date is before the first day, so there is no window to plan." }; }
+
+    // rule 4: heaviest first
+    var order = topics.slice().sort(function(a, b){ return b.weight - a.weight; });
+
+    function fits(day){ return day.used + slotHours <= day.budget + 1e-9; }
+    function place(day, item){
+      day.items.push(item);
+      day.used = Math.round((day.used + slotHours) * 100) / 100;
+    }
+
+    // pass 1: first pass per topic, heaviest first (rule 4), never past a day's hours (rule 5)
+    var unseen = order.slice();
+    var firstSeen = {};
+    days.forEach(function(day){
+      while(unseen.length && fits(day)){
+        var t = unseen.shift();
+        place(day, { type: "first", topic: t.name });
+        firstSeen[t.name] = day.date;
+      }
+    });
+
+    // pass 2: reviews at +1, +3, +7 days after the first pass (rule 3), same hours rules
+    var reviews = 0;
+    Object.keys(firstSeen).forEach(function(name){
+      REVIEW_GAPS.forEach(function(gap){
+        var target = addDays(firstSeen[name], gap);
+        if(exam && target > exam) return;                       // rule 6
+        var day = days.filter(function(d){ return d.date === target; })[0];
+        if(!day || !fits(day)) return;                           // rule 5 and rule 1
+        place(day, { type: "review", topic: name, gap: gap });
+        reviews++;
+      });
+    });
+
+    var used = days.reduce(function(a, d){ return a + d.used; }, 0);
+    return {
+      days: days,
+      sessions: days.reduce(function(a, d){ return a + d.items.length; }, 0),
+      hoursUsed: Math.round(used * 10) / 10,
+      reviews: reviews,
+      unseen: unseen.length,
+      slotMinutes: slotMinutes,
+      start: start,
+      exam: exam || null
+    };
+  }
+
+  function render(res){
+    $("out").classList.remove("hidden");
+    if(res.error){
+      $("outTitle").textContent = "No plan";
+      $("notes").innerHTML = '<span class="err">' + esc(res.error) + "</span>";
+      $("table").querySelector("tbody").innerHTML = "";
+      ["sSessions","sHours","sReviews","sLeft"].forEach(function(id){ $(id).textContent = "0"; });
+      plan = [];
+      return;
+    }
+    plan = res.days;
+    $("outTitle").textContent = "Plan from " + res.start + (res.exam ? " to " + res.exam : "");
+    $("sSessions").textContent = res.sessions;
+    $("sHours").textContent = res.hoursUsed;
+    $("sReviews").textContent = res.reviews;
+    $("sLeft").textContent = res.unseen;
+
+    var tbody = $("table").querySelector("tbody");
+    tbody.innerHTML = "";
+    res.days.forEach(function(day){
+      var tr = document.createElement("tr");
+      var cells = day.items.map(function(it){
+        if(it.type === "review") return '<span class="slot review">review · ' + esc(it.topic) + " (+" + it.gap + "d)</span>";
+        return '<span class="slot">first pass · ' + esc(it.topic) + "</span>";
+      }).join("");
+      if(!day.items.length) cells = '<span class="slot rest">no hours given</span>';
+      tr.innerHTML = "<td class='day'>" + dayName(day.date) + " " + day.date + "</td><td>" + cells + "</td><td>" + day.used + " / " + day.budget + "</td>";
+      tbody.appendChild(tr);
+    });
+
+    $("notes").textContent = res.unseen
+      ? res.unseen + " topic(s) never got a first pass inside the hours you gave. That is the honest answer: add hours, or cut a topic, or move the exam date."
+      : "Every topic got a first pass, and the reviews that fit before the exam are booked.";
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]; });
+  }
+
+  function icsText(){
+    if(!plan.length) return "";
+    var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Week Plan//EN", "CALSCALE:GREGORIAN"];
+    plan.forEach(function(day){
+      day.items.forEach(function(it, idx){
+        var title = (it.type === "review" ? "Review: " : "Study: ") + it.topic;
+        var dt = day.date.replace(/-/g, "");
+        lines.push("BEGIN:VEVENT");
+        lines.push("UID:" + day.date + "-" + idx + "@week-plan");
+        lines.push("DTSTAMP:" + dt + "T000000Z");
+        lines.push("DTSTART;VALUE=DATE:" + dt);
+        lines.push("SUMMARY:" + title.replace(/[,;]/g, " "));
+        lines.push("DESCRIPTION:" + (it.type === "review" ? "Spaced review, " + it.gap + " days after the first pass" : "First pass"));
+        lines.push("END:VEVENT");
+      });
+    });
+    lines.push("END:VCALENDAR");
+    return lines.join("\r\n");
+  }
+
+  function plainText(){
+    if(!plan.length) return "";
+    return plan.map(function(day){
+      var items = day.items.length
+        ? day.items.map(function(it){ return (it.type === "review" ? "review " : "study ") + it.topic; }).join("; ")
+        : "rest";
+      return dayName(day.date) + " " + day.date + " (" + day.used + "/" + day.budget + "h): " + items;
+    }).join("\n");
+  }
+
+  $("plan").onclick = function(){
+    var res = build();
+    render(res);
+    $("status").textContent = res.error ? "" : "built";
+  };
+
+  $("ics").onclick = function(){
+    var text = icsText();
+    if(!text){ return; }
+    var blob = new Blob([text], {type:"text/calendar"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "week-plan.ics";
+    a.click();
+  };
+
+  $("copy").onclick = function(){
+    var text = plainText();
+    if(!text) return;
+    navigator.clipboard.writeText(text).then(function(){
+      $("status").textContent = "copied";
+    }, function(){
+      $("status").textContent = "copy blocked by the browser";
+    });
+  };
+
+  $("example").onclick = function(){
+    $("topics").value = "Photosynthesis — light reactions, 3\nPlant hormones, 2\nWater potential, 2\nMineral nutrition, 1\nPlant anatomy, 1";
+    $("hours").value = "2, 1.5, 0, 2, 1, 2.5, 1";
+    $("slot").value = "45";
+    $("start").value = todayISO();
+    $("exam").value = addDays(todayISO(), 6);
+    $("out").classList.add("hidden");
+    plan = [];
+  };
+
+  // defaults
+  $("start").value = todayISO();
+  $("exam").value = addDays(todayISO(), 6);
+
+  // demo hooks for the capture script
+  var demo = new URLSearchParams(location.search).get("demo");
+  if(demo){
+    window.addEventListener("load", function(){
+      setTimeout(function(){ $("plan").click(); }, 40);
+    });
+  }
+})();
+</script>
+</body>
+</html>

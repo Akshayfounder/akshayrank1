@@ -1,0 +1,306 @@
+{
+  "updated": "2026-12-21T23:55:00+05:30",
+  "note": "One entry per item. Append new material here; the pages read this file. type is one of: drill, app, pyq, notes, booklet, pib, digest, interview. date is YYYY-MM-DD. An item with no url lives in the private library: it is listed by title and date and is not linked.",
+  "items": [
+    {
+      "id": "pib-2026-12-21",
+      "title": "PIB daily notes, 21 December 2026",
+      "subject": "Current affairs",
+      "type": "pib",
+      "date": "2026-12-21",
+      "summary": "The day's PIB releases with the syllabus link written beside each one, and the background a first reading assumes.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "pib-year-end-review-2026",
+      "title": "PIB year-end review 2026 set",
+      "subject": "Current affairs",
+      "type": "pib",
+      "date": "2026-12-21",
+      "summary": "The year's schemes, reports and data releases gathered into one revision set, grouped by subject rather than by month.",
+      "label": "Word",
+      "private": true
+    },
+    {
+      "id": "digest-2026-12-21",
+      "title": "Daily digest, 21 December 2026",
+      "subject": "Current affairs",
+      "type": "digest",
+      "date": "2026-12-21",
+      "summary": "The day's newspaper and editorial analysis, with the exam angle written beside each item instead of left to memory.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "digest-2026-12-21-midday",
+      "title": "Midday digest, 21 December 2026",
+      "subject": "Current affairs",
+      "type": "digest",
+      "date": "2026-12-21",
+      "summary": "What broke after the morning papers went to press, kept short and kept dated.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "prelims-pyq-set-2026-12-22",
+      "title": "Prelims PYQ set, 22 December 2026",
+      "subject": "Prelims",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "The daily prelims set: previous-year questions worked with the elimination path, the trap and the source, plus the import file for the drill.",
+      "label": "phone PDF",
+      "private": true
+    },
+    {
+      "id": "csat-2016",
+      "title": "CSE Prelims 2016 CSAT, worked",
+      "subject": "CSAT",
+      "type": "pyq",
+      "date": "2026-12-21",
+      "summary": "Every question of the 2016 CSAT paper worked out, with the shortcut for the arithmetic and the reason each distractor fails.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "csat-2017",
+      "title": "CSE Prelims 2017 CSAT, worked",
+      "subject": "CSAT",
+      "type": "pyq",
+      "date": "2026-12-21",
+      "summary": "The 2017 CSAT paper worked in the same form as 2016, so the two years can be compared side by side.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "forest-pyq-bank-2027",
+      "title": "Forest Mains 2027 PYQ bank, phone booklets",
+      "subject": "Botany and Agriculture",
+      "type": "booklet",
+      "date": "2026-12-21",
+      "summary": "The Forest Mains question bank rebuilt as phone booklets, one per paper, with the registers and cross-checks that keep the answers honest.",
+      "label": "Folder",
+      "private": true
+    },
+    {
+      "id": "botany-p2-notes",
+      "title": "IFoS Botany Paper II high-priority notes",
+      "subject": "Botany",
+      "type": "notes",
+      "date": "2026-12-12",
+      "summary": "The high-yield Paper II topics after an audit pass, with the diagrams drawn to be reproduced by hand in the answer sheet.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "forest-rights-booklet",
+      "title": "Forest Rights Rules study booklet",
+      "subject": "Forest law",
+      "type": "booklet",
+      "date": "2026-12-20",
+      "summary": "The Forest Rights framework read as procedure: who recognises a right, on what evidence, in what order, and where it goes wrong.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "indian-forest-act-booklet",
+      "title": "Indian Forest Act study booklet",
+      "subject": "Forest law",
+      "type": "booklet",
+      "date": "2026-12-20",
+      "summary": "The Act section by section, with the powers it creates, the offences it defines and the questions a board actually asks about it.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "ifos-agriculture-interview",
+      "title": "IFoS 2026 Agriculture interview block",
+      "subject": "Agriculture",
+      "type": "interview",
+      "date": "2026-12-18",
+      "summary": "Agriculture questions at interview depth, grouped by the ground they come from, with the answers written out at speaking length.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "ifos-botany-interview",
+      "title": "IFoS 2026 Botany interview block",
+      "subject": "Botany",
+      "type": "interview",
+      "date": "2026-12-16",
+      "summary": "Botany questions at interview depth: identification, anatomy, stress responses, and the field reasoning the board is listening for.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "karmayogi-prarambh",
+      "title": "Karmayogi Prarambh module notes",
+      "subject": "Governance",
+      "type": "notes",
+      "date": "2026-12-21",
+      "summary": "The iGOT Prarambh modules condensed to what a service examination asks, with the administrative vocabulary kept intact.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "karmayogi-ais-discipline",
+      "title": "Karmayogi AIS discipline and appeal notes, part 1",
+      "subject": "Governance",
+      "type": "notes",
+      "date": "2026-12-21",
+      "summary": "Part 1 of the All India Services discipline and appeal rules, with the procedure laid out in the order it actually runs.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "outskill-c17",
+      "title": "Outskill AI Generalist Accelerator C17",
+      "subject": "AI and tools",
+      "type": "notes",
+      "date": "2026-12-19",
+      "summary": "Notes from the C17 accelerator, kept as reference for the tools and methods this desk runs on.",
+      "label": "Folder",
+      "private": true
+    },
+    {
+      "id": "outskill-day7",
+      "title": "Outskill reboot, day 7: multi-agent orchestration",
+      "subject": "AI and tools",
+      "type": "notes",
+      "date": "2026-12-13",
+      "summary": "How a set of agents is split, sequenced and checked, written up from the day's session.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "outskill-day4",
+      "title": "Outskill reboot, day 4: a production app",
+      "subject": "AI and tools",
+      "type": "notes",
+      "date": "2026-12-10",
+      "summary": "The build path from a prototype to something that survives real use, with the failure modes named.",
+      "label": "PDF",
+      "private": true
+    },
+    {
+      "id": "app-drill",
+      "title": "Prelims drill",
+      "subject": "Prelims",
+      "type": "drill",
+      "date": "2026-12-21",
+      "summary": "2,987 questions, offline, one at a time. Spaced repetition decides what comes back and a mastery map scores each subskill out of five.",
+      "url": "/drill/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-cipher-deck",
+      "title": "Cipher Deck",
+      "subject": "Prelims",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "A question bank encrypted on disk and unlocked by a passphrase, drilled offline. No account, no network, no plaintext.",
+      "url": "/apps/cipher-deck/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-explain-back",
+      "title": "Explain Back",
+      "subject": "Revision",
+      "type": "app",
+      "date": "2026-12-20",
+      "summary": "Explains a page back in your own words and checks the explanation against your notes, which is the step most people skip.",
+      "url": "/apps/explain-back/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-miss-ledger",
+      "title": "Miss Ledger",
+      "subject": "Revision",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "Log what you got wrong and get back the short list that actually moves a score, instead of the whole syllabus again.",
+      "url": "/apps/miss-ledger/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-next-pass",
+      "title": "Next Pass",
+      "subject": "Revision",
+      "type": "app",
+      "date": "2026-12-20",
+      "summary": "Answers one question: what should I review today, from my own notes?",
+      "url": "/apps/next-pass/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-one-page",
+      "title": "One Page",
+      "subject": "Revision",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "Turns a list of questions and answers into a printed A4 revision sheet, for the days when a phone is the distraction.",
+      "url": "/apps/onepage/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-one-thread",
+      "title": "One Thread",
+      "subject": "Practice",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "Two phone-first study tools: one question at a time, and an inspector for the answers you write.",
+      "url": "/apps/onethread/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-sorta",
+      "title": "Sorta",
+      "subject": "Practice",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "A text classifier that trains on your own study questions inside the browser tab. No server, no downloaded model, no account.",
+      "url": "/apps/sorta/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-step-check",
+      "title": "Step Check",
+      "subject": "CSAT",
+      "type": "app",
+      "date": "2026-12-20",
+      "summary": "Paste a worked solution one step per line and it finds the line where the numbers stop adding up.",
+      "url": "/apps/step-check/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-study-loop",
+      "title": "Study Loop",
+      "subject": "Practice",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "A four-agent exam session: plan, set the questions, verify them, then coach the next session. It shows every step it took.",
+      "url": "/apps/study-loop/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-sunai",
+      "title": "Sunai",
+      "subject": "Revision",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "Revision you can hear: reads a question aloud, waits while you answer out loud, then reads the answer.",
+      "url": "/apps/sunai/",
+      "label": "On this site"
+    },
+    {
+      "id": "app-week-plan",
+      "title": "Week Plan",
+      "subject": "Planning",
+      "type": "app",
+      "date": "2026-12-19",
+      "summary": "Turns a topic list, the hours you actually have and an exam date into a dated revision schedule with the reviews already booked.",
+      "url": "/apps/week-plan/",
+      "label": "On this site"
+    }
+  ]
+}

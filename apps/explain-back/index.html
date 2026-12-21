@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explain Back - say it in your own words</title>
+<style>
+  :root {
+    --paper: #f7f4ee;
+    --ink: #1c1a17;
+    --muted: #6b6459;
+    --line: #ddd5c7;
+    --card: #fffdf9;
+    --good: #2f6b3a;
+    --bad: #8c2f26;
+    --accent: #2a4b7c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  header {
+    padding: 28px 24px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 30px;
+    letter-spacing: -0.01em;
+  }
+  header p { margin: 0; color: var(--muted); max-width: 60ch; }
+  main { padding: 22px 24px 40px; max-width: 1180px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  textarea {
+    width: 100%;
+    min-height: 210px;
+    resize: vertical;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    cursor: pointer;
+  }
+  button.secondary { background: transparent; color: var(--ink); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .score {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin: 4px 0 10px;
+  }
+  .score b { font-size: 40px; font-family: Georgia, serif; line-height: 1; }
+  .score span { color: var(--muted); }
+  .bar { height: 10px; background: #e9e2d5; border-radius: 6px; overflow: hidden; margin: 10px 0 16px; }
+  .bar i { display: block; height: 100%; background: var(--good); width: 0%; transition: width .35s ease; }
+  h3 { margin: 18px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .chips li {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 13px;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .chips li.miss { border-color: #e2c3be; background: #fdf1ef; color: var(--bad); }
+  .chips li.hit { border-color: #c9dcc9; background: #f0f7f0; color: var(--good); }
+  .note { font-size: 14px; color: var(--muted); margin: 10px 0 0; }
+  .warn { color: var(--bad); }
+  .ai { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .ai-grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=password], input[type=text], select {
+    font: inherit;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+  }
+  #key { min-width: 240px; flex: 1; }
+  #aiOut { white-space: pre-wrap; font-size: 15px; margin-top: 12px; }
+  #aiOut ul { margin: 6px 0 10px; padding-left: 20px; }
+  .history { margin-top: 26px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  footer { color: var(--muted); font-size: 13px; padding: 0 24px 40px; max-width: 1180px; margin: 0 auto; }
+  code { background: #efe9dd; padding: 1px 5px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Explain Back</h1>
+  <p>Paste a page of your notes. Explain the idea in your own words. The page checks how much of your notes you actually covered, and optionally asks an AI what you got wrong. Scoring runs in the page, with no key and no network.</p>
+</header>
+
+<main>
+  <div class="grid">
+    <section class="card">
+      <label for="notes">Your notes</label>
+      <p class="hint">The page you are studying. One page at a time works best.</p>
+      <textarea id="notes" spellcheck="false"></textarea>
+      <div class="row">
+        <button class="secondary" id="sample">Load a sample page</button>
+        <span class="note" id="noteStat"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="explain">Your explanation</label>
+      <p class="hint">Close the notes if you can. Write it the way you would say it out loud.</p>
+      <textarea id="explain" spellcheck="false" placeholder="Start explaining..."></textarea>
+      <div class="row">
+        <button id="check">Check coverage</button>
+        <button class="secondary" id="clear">Clear</button>
+        <span class="note" id="explainStat"></span>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="result" style="margin-top:18px">
+    <div class="score"><b id="pct">-</b><span id="pctLabel">no check yet</span></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <p class="note" id="verdict">Paste your notes, write an explanation, then press Check coverage.</p>
+
+    <h3>Key ideas from your notes</h3>
+    <ul class="chips" id="terms"><li class="note">Nothing yet.</li></ul>
+
+    <h3>Not in your explanation</h3>
+    <ul class="chips" id="missing"><li class="note">Nothing yet.</li></ul>
+
+    <div class="ai">
+      <h3 style="margin-top:0">AI feedback (optional)</h3>
+      <p class="hint">Sends your notes and your explanation to OpenRouter with your own key. Nothing is sent unless you press the button. The key stays in this browser.</p>
+      <div class="ai-grid">
+        <input type="password" id="key" placeholder="OpenRouter API key (sk-or-...)" autocomplete="off">
+        <input type="text" id="model" list="modelList" value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free" spellcheck="false" style="min-width:260px">
+        <datalist id="modelList">
+          <option value="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"></option>
+          <option value="nvidia/nemotron-3.5-lightning:free"></option>
+          <option value="liquid/lfm-3-1.7b:free"></option>
+          <option value="google/gemma-4-31b-it:free"></option>
+          <option value="z-ai/glm-5.3:free"></option>
+          <option value="liquid/lfm-3-1.7b:free"></option>
+        </datalist>
+        <button class="secondary" id="ask">Ask for feedback</button>
+        <button class="secondary" id="forget">Forget key</button>
+      </div>
+      <div id="aiOut"></div>
+    </div>
+  </section>
+
+  <section class="card history">
+    <h3 style="margin-top:0">Your attempts on this page</h3>
+    <p class="hint">Kept in this browser only. Each check adds a row, so you can see the score move.</p>
+    <table>
+      <thead><tr><th>When</th><th>Coverage</th><th>Words</th><th>Top gap</th></tr></thead>
+      <tbody id="histBody"><tr><td colspan="4" class="note">No attempts yet.</td></tr></tbody>
+    </table>
+    <div class="row"><button class="secondary" id="clearHist">Clear attempts</button></div>
+  </section>
+</main>
+
+<footer>
+  <p>Coverage is a word-level measure: it rewards using the ideas from your notes, not understanding them. Reusing the notes' own sentences can score well and still mean nothing, so the page warns when your explanation is mostly copied. Nothing leaves this page except the optional AI call, which you start yourself.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var STOP = ("a an the and or but if then than that this these those of to in on for with without by from as at is are was were be been being it its " +
+    "you your yours i we they he she them his her our their not no nor do does did done have has had will would can could should may might must " +
+    "about into over under more most less least such only also just very too so because while when where which who whom what how why all any each " +
+    "other some there here up down out off again further once both few many much own same s t don now " +
+    "one two three first next last new well even still yet ever feel feels felt score scores scored good bad better worse").split(/\s+/);
+
+  var STOP_SET = {};
+  STOP.forEach(function (w) { STOP_SET[w] = true; });
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function tokens(text) {
+    return String(text || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9'\s-]/g, " ")
+      .split(/\s+/)
+      .filter(function (w) { return w.length > 0; });
+  }
+
+  function stem(w) {
+    w = w.replace(/'s$/, "");
+    if (w.length > 5 && /ing$/.test(w)) return w.slice(0, -3);
+    if (w.length > 4 && /ed$/.test(w)) return w.slice(0, -2);
+    if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3) + "y";
+    if (w.length > 4 && /es$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+
+  function contentWords(list) {
+    return list.filter(function (w) {
+      return w.length >= 3 && !STOP_SET[w] && !/^\d+$/.test(w);
+    });
+  }
+
+  // Key ideas: repeated two-word phrases first (they carry the most meaning),
+  // then the most repeated single words, capped so the list stays readable.
+  function keyIdeas(notesText) {
+    var toks = tokens(notesText);
+    var uni = {}, bi = {};
+    var i;
+    for (i = 0; i < toks.length; i++) {
+      var w = toks[i];
+      if (w.length >= 3 && !STOP_SET[w] && !/^\d+$/.test(w)) uni[w] = (uni[w] || 0) + 1;
+      if (i < toks.length - 1) {
+        var a = toks[i], b = toks[i + 1];
+        if (a.length >= 3 && b.length >= 3 && !STOP_SET[a] && !STOP_SET[b] && !/^\d+$/.test(a) && !/^\d+$/.test(b)) {
+          var key = a + " " + b;
+          bi[key] = (bi[key] || 0) + 1;
+        }
+      }
+    }
+    // A key idea earns its place by being repeated, or by being a long word:
+    // the technical vocabulary of a page is usually its longest words.
+    var terms = [];
+    Object.keys(bi).forEach(function (k) {
+      if (bi[k] < 2) return;
+      var parts = k.split(" ");
+      var longest = Math.max(parts[0].length, parts[1].length);
+      if (longest < 5) return;
+      terms.push({ text: k, weight: bi[k] * 1.4 + (longest - 5) * 0.5, parts: parts });
+    });
+    terms.sort(function (x, y) { return y.weight - x.weight; });
+    terms = terms.slice(0, 6);
+
+    var used = {};
+    terms.forEach(function (t) { t.parts.forEach(function (p) { used[p] = true; }); });
+
+    var singles = Object.keys(uni)
+      .filter(function (k) { return !used[k]; })
+      .map(function (k) {
+        return { text: k, weight: uni[k] + Math.max(0, k.length - 6) * 0.6, parts: [k] };
+      })
+      .sort(function (x, y) { return y.weight - x.weight; });
+
+    singles.forEach(function (t) {
+      if (terms.length >= 13) return;
+      terms.push(t);
+    });
+
+    terms.sort(function (x, y) { return y.weight - x.weight; });
+    return terms;
+  }
+
+  function coverage(notesText, explainText) {
+    var terms = keyIdeas(notesText);
+    var exStems = {};
+    contentWords(tokens(explainText)).forEach(function (w) { exStems[stem(w)] = true; });
+
+    var totalW = 0, hitW = 0;
+    var hit = [], miss = [];
+    terms.forEach(function (t) {
+      totalW += t.weight;
+      var covered = t.parts.every(function (p) { return exStems[stem(p)] === true; });
+      if (covered) { hitW += t.weight; hit.push(t.text); } else { miss.push(t.text); }
+    });
+
+    var pct = totalW > 0 ? Math.round((hitW / totalW) * 100) : 0;
+
+    // How much of the explanation is lifted straight from the notes.
+    var exWords = contentWords(tokens(explainText));
+    var noteStems = {};
+    contentWords(tokens(notesText)).forEach(function (w) { noteStems[stem(w)] = true; });
+    var copied = exWords.filter(function (w) { return noteStems[stem(w)]; }).length;
+    var copiedShare = exWords.length ? copied / exWords.length : 0;
+
+    return {
+      terms: terms,
+      hit: hit,
+      miss: miss,
+      pct: pct,
+      words: exWords.length,
+      copiedShare: copiedShare
+    };
+  }
+
+  function verdictFor(r, notesText) {
+    var bits = [];
+    if (!r.terms.length) return "There is not enough text in the notes to pick key ideas from. Try a fuller page.";
+    if (r.words < 25) bits.push("That is short for an explanation. Aim for a few sentences per idea.");
+    if (r.pct >= 80) bits.push("You covered the ideas that carry the page.");
+    else if (r.pct >= 55) bits.push("Most of the page is there, with gaps worth a second pass.");
+    else if (r.pct >= 30) bits.push("You have the outline but not the substance yet.");
+    else bits.push("Most of the page is missing. Read it once more, then try again without looking.");
+    if (r.copiedShare > 0.75 && r.words > 20) {
+      bits.push("Careful: " + Math.round(r.copiedShare * 100) + "% of your words are the notes' own words, so this score may be echoing rather than explaining.");
+    }
+    return bits.join(" ");
+  }
+
+  function render(r, notesText) {
+    $("pct").textContent = r.pct + "%";
+    $("pctLabel").textContent = "of the page's key ideas, weighted by how often they appear";
+    $("barFill").style.width = r.pct + "%";
+    $("verdict").textContent = verdictFor(r, notesText);
+
+    var tEl = $("terms"), mEl = $("missing");
+    tEl.innerHTML = "";
+    mEl.innerHTML = "";
+    if (!r.terms.length) {
+      tEl.innerHTML = '<li class="note">No key ideas found.</li>';
+      mEl.innerHTML = '<li class="note">-</li>';
+      return;
+    }
+    r.terms.forEach(function (t) {
+      var li = document.createElement("li");
+      li.textContent = t.text;
+      li.className = r.hit.indexOf(t.text) >= 0 ? "hit" : "";
+      tEl.appendChild(li);
+    });
+    if (r.miss.length) {
+      r.miss.forEach(function (m) {
+        var li = document.createElement("li");
+        li.className = "miss";
+        li.textContent = m;
+        mEl.appendChild(li);
+      });
+    } else {
+      mEl.innerHTML = '<li class="hit">Nothing missing.</li>';
+    }
+  }
+
+  // ---------- history (this browser only) ----------
+  var HKEY = "explain-back-history-v1";
+
+  function loadHistory() {
+    try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) { return []; }
+  }
+  function saveHistory(h) {
+    try { localStorage.setItem(HKEY, JSON.stringify(h.slice(-40))); } catch (e) {}
+  }
+  function renderHistory() {
+    var h = loadHistory();
+    var body = $("histBody");
+    if (!h.length) {
+      body.innerHTML = '<tr><td colspan="4" class="note">No attempts yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = "";
+    h.slice().reverse().forEach(function (row) {
+      var tr = document.createElement("tr");
+      [row.when, row.pct + "%", String(row.words), row.gap || "-"].forEach(function (v) {
+        var td = document.createElement("td");
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  function pushHistory(r) {
+    var h = loadHistory();
+    h.push({
+      when: new Date().toLocaleString(),
+      pct: r.pct,
+      words: r.words,
+      gap: r.miss[0] || ""
+    });
+    saveHistory(h);
+    renderHistory();
+  }
+
+  // ---------- sample page ----------
+  var SAMPLE = [
+    "Spaced repetition and the forgetting curve",
+    "",
+    "Memory for a fact decays roughly exponentially after you learn it. Ebbinghaus measured this and called the shape the forgetting curve. The curve is steep at first: most of a new fact is gone within a day if nothing is done with it.",
+    "",
+    "Retrieval is what flattens the curve. Each time you pull a fact out of memory without looking, the decay slows, so the next review can wait longer. Recognition is weaker than retrieval: reading a page again feels productive because the material is familiar, but familiarity is not recall.",
+    "",
+    "That is why a review schedule spaces intervals out: one day, three days, a week, then a fortnight. The interval is set so the fact is on the edge of being forgotten when you return to it. If the review is too early the effort is wasted, and if it is too late the fact has to be learned again.",
+    "",
+    "Interleaving is the other half. Mixing topics in one session feels worse than blocking them, and it scores worse on the same day, but it scores better a week later because each switch forces you to choose a method rather than repeat the last one."
+  ].join("\n");
+
+  // ---------- wiring ----------
+  var notesEl = $("notes"), explainEl = $("explain");
+
+  function stat() {
+    var n = contentWords(tokens(notesEl.value)).length;
+    var e = contentWords(tokens(explainEl.value)).length;
+    $("noteStat").textContent = n ? n + " content words" : "";
+    $("explainStat").textContent = e ? e + " content words" : "";
+  }
+
+  notesEl.addEventListener("input", stat);
+  explainEl.addEventListener("input", stat);
+
+  $("sample").addEventListener("click", function () {
+    notesEl.value = SAMPLE;
+    stat();
+  });
+
+  $("clear").addEventListener("click", function () {
+    explainEl.value = "";
+    stat();
+    $("pct").textContent = "-";
+    $("pctLabel").textContent = "no check yet";
+    $("barFill").style.width = "0%";
+    $("verdict").textContent = "Paste your notes, write an explanation, then press Check coverage.";
+    $("terms").innerHTML = '<li class="note">Nothing yet.</li>';
+    $("missing").innerHTML = '<li class="note">Nothing yet.</li>';
+    $("aiOut").textContent = "";
+  });
+
+  $("check").addEventListener("click", function () {
+    var notes = notesEl.value.trim();
+    var ex = explainEl.value.trim();
+    if (!notes) { $("verdict").textContent = "Add your notes first."; return; }
+    if (!ex) { $("verdict").textContent = "Write your explanation first."; return; }
+    var r = coverage(notes, ex);
+    render(r, notes);
+    pushHistory(r);
+  });
+
+  $("clearHist").addEventListener("click", function () {
+    saveHistory([]);
+    renderHistory();
+  });
+
+  // ---------- optional AI layer ----------
+  var KEY_STORE = "explain-back-key";
+
+  try {
+    var saved = localStorage.getItem(KEY_STORE);
+    if (saved) $("key").value = saved;
+  } catch (e) {}
+
+  $("forget").addEventListener("click", function () {
+    try { localStorage.removeItem(KEY_STORE); } catch (e) {}
+    $("key").value = "";
+    $("aiOut").textContent = "Key forgotten.";
+  });
+
+  function buildPrompt(notes, ex) {
+    return [
+      "You are marking a student's explanation of their own study notes.",
+      "",
+      "NOTES:",
+      notes.slice(0, 1400),
+      "",
+      "STUDENT EXPLANATION:",
+      ex.slice(0, 1400),
+      "",
+      "Reply with JSON only, no prose around it, in this shape:",
+      '{"score": 1-5, "right": ["..."], "missing": ["..."], "wrong": ["..."], "correction": "one sentence", "next": "one thing to do next"}',
+      "Judge understanding, not wording. Be specific and short. Do not narrate your reasoning: output the JSON object and nothing else."
+    ].join("\n");
+  }
+
+  function renderAI(data) {
+    var out = $("aiOut");
+    out.innerHTML = "";
+    var head = document.createElement("p");
+    head.innerHTML = "<b>AI read:</b> " + (data.score ? data.score + "/5" : "no score returned");
+    out.appendChild(head);
+    [["Right", data.right], ["Missing", data.missing], ["Wrong", data.wrong]].forEach(function (pair) {
+      if (!pair[1] || !pair[1].length) return;
+      var h = document.createElement("h3");
+      h.textContent = pair[0];
+      out.appendChild(h);
+      var ul = document.createElement("ul");
+      pair[1].forEach(function (s) {
+        var li = document.createElement("li");
+        li.textContent = String(s);
+        ul.appendChild(li);
+      });
+      out.appendChild(ul);
+    });
+    if (data.correction) {
+      var c = document.createElement("p");
+      c.textContent = "Correction: " + data.correction;
+      out.appendChild(c);
+    }
+    if (data.next) {
+      var n = document.createElement("p");
+      n.textContent = "Next: " + data.next;
+      out.appendChild(n);
+    }
+  }
+
+  function matchBrace(text, start) {
+    var depth = 0, inStr = false, esc = false;
+    for (var i = start; i < text.length; i++) {
+      var c = text.charAt(i);
+      if (inStr) {
+        if (esc) { esc = false; }
+        else if (c === "\\") { esc = true; }
+        else if (c === '"') { inStr = false; }
+        continue;
+      }
+      if (c === '"') { inStr = true; continue; }
+      if (c === "{") depth++;
+      else if (c === "}") { depth--; if (depth === 0) return i; }
+    }
+    return -1;
+  }
+
+  // Models sometimes narrate before answering, so try the last object first.
+  function parseJSONish(text) {
+    if (!text) return null;
+    var idx = text.lastIndexOf("{");
+    var tries = 0;
+    while (idx >= 0 && tries < 40) {
+      tries++;
+      var end = matchBrace(text, idx);
+      if (end > idx) {
+        try {
+          var obj = JSON.parse(text.slice(idx, end + 1));
+          if (obj && (obj.score || obj.right || obj.missing || obj.correction)) return obj;
+        } catch (e) {}
+      }
+      idx = text.lastIndexOf("{", idx - 1);
+    }
+    return null;
+  }
+
+  $("ask").addEventListener("click", function () {
+    var notes = notesEl.value.trim();
+    var ex = explainEl.value.trim();
+    var key = $("key").value.trim();
+    var out = $("aiOut");
+
+    if (!notes || !ex) { out.textContent = "Add your notes and your explanation first."; return; }
+    if (!key) { out.textContent = "Add an OpenRouter key, or use Check coverage, which needs no key."; return; }
+
+    try { localStorage.setItem(KEY_STORE, key); } catch (e) {}
+
+    var btn = $("ask");
+    btn.disabled = true;
+    out.textContent = "Asking...";
+
+    fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + key
+      },
+      body: JSON.stringify({
+        model: $("model").value,
+        messages: [
+          { role: "system", content: "You mark explanations strictly but kindly, and you answer in JSON only." },
+          { role: "user", content: buildPrompt(notes, ex) }
+        ],
+        temperature: 0.2,
+        max_tokens: 1200,
+        response_format: { type: "json_object" }
+      })
+    }).then(function (res) {
+      return res.text().then(function (body) {
+        if (!res.ok) throw new Error("HTTP " + res.status + ": " + body.slice(0, 200));
+        return JSON.parse(body);
+      });
+    }).then(function (payload) {
+      var msg = payload && payload.choices && payload.choices[0] && payload.choices[0].message;
+      // Some models answer in a reasoning field and leave content empty.
+      var text = (msg && (msg.content || msg.reasoning)) || "";
+      if (!text) {
+        out.textContent = "The model returned an empty reply. Try another model id. Raw reply:\n\n" + JSON.stringify(payload).slice(0, 600);
+        return;
+      }
+      var data = parseJSONish(text);
+      if (!data) {
+        out.textContent = "The model did not return usable JSON. Raw reply:\n\n" + text.slice(0, 800);
+        return;
+      }
+      renderAI(data);
+    }).catch(function (err) {
+      out.textContent = "AI feedback failed: " + err.message + "\nThe coverage check above still works without a key.";
+    }).then(function () {
+      btn.disabled = false;
+    });
+  });
+
+  // ---------- boot ----------
+  notesEl.value = SAMPLE;
+  stat();
+  renderHistory();
+})();
+</script>
+</body>
+</html>

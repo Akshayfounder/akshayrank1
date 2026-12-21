@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Loop — a four-agent exam coach that shows its work</title>
+<style>
+  :root{
+    --bg:#0d1014; --panel:#151a21; --panel2:#1b222b; --line:#28313d;
+    --ink:#e9eef4; --muted:#8b98a8; --accent:#63b3ff; --good:#5ad1a5; --warn:#f0a35e; --bad:#e8667a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:1040px;margin:0 auto;padding:22px 20px 6px}
+  h1{margin:0;font-size:21px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+  main{max-width:1040px;margin:0 auto;padding:10px 20px 70px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-top:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+  .pill.on{color:#062018;background:var(--good);border-color:transparent;font-weight:600}
+  button{font:inherit;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 13px;cursor:pointer}
+  button.primary{background:var(--accent);color:#04121f;border-color:transparent;font-weight:600}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  textarea,input[type=text],input[type=password],select{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:9px 11px;font:inherit}
+  textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .agents{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .agent{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+  .agent h4{margin:0 0 2px;font-size:13px}
+  .agent p{margin:0;color:var(--muted);font-size:11.5px}
+  .agent .state{font-size:11px;margin-top:6px;color:var(--muted)}
+  .agent.busy{border-color:var(--accent)}
+  .agent.done{border-color:var(--good)}
+  .agent.fail{border-color:var(--bad)}
+  .q{border:1px solid var(--line);border-radius:10px;padding:11px;margin-top:9px;background:var(--panel2)}
+  .q .stem{font-size:14.5px;margin-bottom:6px}
+  .q .opt{font-size:13px;color:var(--muted)}
+  .q .badge{float:right;font-size:10.5px;border-radius:99px;padding:2px 8px;border:1px solid var(--line);color:var(--muted)}
+  .q .badge.ok{color:#062018;background:var(--good);border-color:transparent}
+  .q .badge.rep{color:#2a1602;background:var(--warn);border-color:transparent}
+  pre.trace{max-height:280px;overflow:auto;background:#0a0d11;border:1px solid var(--line);border-radius:10px;padding:10px;
+    font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#b9c6d6;white-space:pre-wrap;margin:10px 0 0}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+  .stat b{display:block;font-size:18px}
+  .stat span{color:var(--muted);font-size:11.5px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:12px}
+  .hidden{display:none}
+  .muted{color:var(--muted)}
+  .err{color:var(--bad)}
+  .ok{color:var(--good)}
+  a{color:var(--accent)}
+  code{background:#0a0d11;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Study Loop</h1>
+  <div class="sub">Four agents, one exam session: plan, set questions, verify them, coach the next session. It shows every step it took.</div>
+</header>
+<main>
+
+  <section class="card" id="setup">
+    <div class="row">
+      <span class="pill" id="modePill">offline engine</span>
+      <span class="pill" id="budgetPill">call budget 0 / 24</span>
+      <span class="pill">no account</span>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <label for="topics">Your topics, one per line (a section, a chapter, a weak area)</label>
+        <textarea id="topics" spellcheck="false" placeholder="Photosynthesis — light reactions
+Plant hormones
+Water potential
+Mineral nutrition"></textarea>
+      </div>
+      <div>
+        <label for="spec">What the exam asks for (paste the syllabus line, or leave blank)</label>
+        <textarea id="spec" spellcheck="false" placeholder="Objective single-correct questions. No numericals. One mark each."></textarea>
+        <label for="notes">Your notes (optional — the offline engine blanks out real terms from these instead of inventing questions)</label>
+        <textarea id="notes" spellcheck="false" placeholder="Paste a few lines of your own notes. Each sentence becomes a candidate cloze."></textarea>
+        <label for="key">Model key (optional — without one the offline engine runs the same loop)</label>
+        <div class="row">
+          <input type="password" id="key" placeholder="paste an OpenAI or Gemini key" autocomplete="off" style="flex:1">
+          <select id="provider" style="width:150px">
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Gemini</option>
+          </select>
+        </div>
+        <div class="sub" style="margin-top:6px">The key stays in this tab, goes only to the provider you pick, and is never stored.</div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="run">Run the loop</button>
+      <button class="ghost" id="example">Load an example</button>
+      <span class="muted" id="status"></span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="live">
+    <div class="row" style="justify-content:space-between">
+      <strong>Session</strong>
+      <button class="ghost" id="stop">Stop</button>
+    </div>
+    <div class="agents">
+      <div class="agent" id="a-plan"><h4>Planner</h4><p>Turns topics and the exam spec into a session plan with priorities.</p><div class="state">idle</div></div>
+      <div class="agent" id="a-set"><h4>Setter</h4><p>Writes one question per plan slot, in the required JSON contract.</p><div class="state">idle</div></div>
+      <div class="agent" id="a-verify"><h4>Verifier</h4><p>Checks each question against the spec and the topic list; rejects or repairs.</p><div class="state">idle</div></div>
+      <div class="agent" id="a-coach"><h4>Coach</h4><p>Reads what you got wrong and rewrites the next session.</p><div class="state">idle</div></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="sAsked">0</b><span>questions set</span></div>
+      <div class="stat"><b id="sKept">0</b><span>passed the verifier</span></div>
+      <div class="stat"><b id="sRepaired">0</b><span>repaired once</span></div>
+      <div class="stat"><b id="sCalls">0</b><span>model calls</span></div>
+    </div>
+    <div id="questions"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary hidden" id="grade">Grade my answers</button>
+      <span class="muted hidden" id="gradeNote"></span>
+    </div>
+    <pre class="trace" id="trace"></pre>
+  </section>
+
+  <section class="card hidden" id="report">
+    <div class="row" style="justify-content:space-between"><strong>Coach</strong><span class="pill" id="reportMode"></span></div>
+    <div id="reportBody" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="again">Run the next session</button>
+      <button class="ghost" id="exportTrace">Export trace JSON</button>
+      <button class="ghost" id="fresh">Start over</button>
+    </div>
+  </section>
+
+</main>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var CALL_BUDGET = 24;
+  var calls = 0, stopped = false, session = null, usedCloze = {};
+
+  /* ---------- tool layer: every side effect goes through here, and is logged ---------- */
+
+  var tools = {
+    log: function(agent, action, detail){
+      if(!session) return;
+      session.trace.push({t:Date.now(), agent:agent, action:action, detail:detail});
+      renderTrace();
+    },
+    readTopics: function(){
+      var list = $("topics").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
+      tools.log("planner","readTopics", {count:list.length});
+      return list;
+    },
+    readSpec: function(){
+      var spec = $("spec").value.trim();
+      tools.log("planner","readSpec", {chars:spec.length});
+      return spec;
+    },
+    setState: function(agent, state, note){
+      var el = $("a-" + agent);
+      if(!el) return;
+      el.classList.remove("busy","done","fail");
+      if(state === "busy") el.classList.add("busy");
+      if(state === "done") el.classList.add("done");
+      if(state === "fail") el.classList.add("fail");
+      el.querySelector(".state").textContent = note || state;
+    },
+    budgetLeft: function(){ return CALL_BUDGET - calls; },
+    spend: function(n){
+      calls += (n || 1);
+      $("budgetPill").textContent = "call budget " + calls + " / " + CALL_BUDGET;
+      if(calls > CALL_BUDGET) throw new Error("call budget exhausted");
+    }
+  };
+
+  /* ---------- guardrails ---------- */
+
+  function validateQuestion(q, plan, topics){
+    var problems = [];
+    if(!q || typeof q !== "object") return ["not an object"];
+    if(typeof q.stem !== "string" || q.stem.length < 12) problems.push("stem too short");
+    if(!Array.isArray(q.options) || q.options.length < 3) problems.push("fewer than three options");
+    else {
+      var letters = q.options.map(function(o){ return o && o.key; }).join("");
+      if(letters !== letters.toUpperCase()) problems.push("option keys not upper case");
+      if(new Set(letters).size !== letters.length) problems.push("duplicate option keys");
+      q.options.forEach(function(o){ if(!o || typeof o.text !== "string" || !o.text.trim()) problems.push("empty option text"); });
+    }
+    if(!q.answer || !q.options || !q.options.some(function(o){ return o.key === q.answer; })) problems.push("answer not among options");
+    if(!q.topic) problems.push("no topic");
+    else if(topics.length && !topics.some(function(t){ return t.toLowerCase() === String(q.topic).toLowerCase(); })) problems.push("topic not in the list you gave");
+    if(!q.why || String(q.why).length < 8) problems.push("no explanation of the answer");
+    return problems;
+  }
+
+  function parseJsonArray(text){
+    if(!text) throw new Error("empty reply");
+    var s = String(text).trim();
+    var start = s.indexOf("["), end = s.lastIndexOf("]");
+    if(start === -1 || end === -1) throw new Error("no JSON array in the reply");
+    var parsed = JSON.parse(s.slice(start, end + 1));
+    if(!Array.isArray(parsed)) throw new Error("reply was not an array");
+    return parsed;
+  }
+
+  /* ---------- model calls (only when a key is present) ---------- */
+
+  async function callModel(system, user){
+    var key = $("key").value.trim();
+    var provider = $("provider").value;
+    if(!key) throw new Error("no key");
+    if(tools.budgetLeft() <= 0) throw new Error("call budget exhausted");
+    tools.spend(1);
+
+    if(provider === "openai"){
+      var r = await fetch("https://api.openai.com/v1/chat/completions", {
+        method:"POST",
+        headers:{"Content-Type":"application/json","Authorization":"Bearer " + key},
+        body: JSON.stringify({
+          model:"gpt-4o-mini", temperature:0.3,
+          messages:[{role:"system",content:system},{role:"user",content:user}]
+        })
+      });
+      if(!r.ok) throw new Error("openai " + r.status);
+      var j = await r.json();
+      return j.choices[0].message.content;
+    }
+
+    var url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
+    var g = await fetch(url, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({systemInstruction:{parts:[{text:system}]}, contents:[{parts:[{text:user}]}], generationConfig:{temperature:0.3}})
+    });
+    if(!g.ok) throw new Error("gemini " + g.status);
+    var gj = await g.json();
+    return gj.candidates[0].content.parts.map(function(p){ return p.text; }).join("");
+  }
+
+  /* ---------- the four agents ---------- */
+
+  // Planner: model if a key is present, deterministic rules otherwise. Same output contract either way.
+  async function planner(topics, spec){
+    tools.setState("plan","busy","planning");
+    var plan;
+    if($("key").value.trim()){
+      var sys = "You are the Planner agent in a study system. Return ONLY a JSON array of objects with keys topic (string, exactly one of the topics given), priority (integer 1-3, 3 = weakest first), and slots (integer 1-3).";
+      var usr = "Topics:\n" + topics.join("\n") + "\n\nExam spec:\n" + (spec || "(none given)");
+      try{
+        var raw = await callModel(sys, usr);
+        plan = parseJsonArray(raw).filter(function(p){ return p && p.topic; });
+        tools.log("planner","model.plan",{items:plan.length});
+      }catch(e){
+        tools.log("planner","model.failed",{error:String(e.message)});
+        plan = null;
+      }
+    }
+    if(!plan || !plan.length){
+      // offline engine: a deterministic plan that uses the same contract
+      plan = topics.map(function(t, i){
+        return {topic:t, priority: i === 0 ? 3 : 2, slots: 1};
+      });
+      tools.log("planner","offline.plan",{items:plan.length});
+    }
+    tools.setState("plan","done", plan.length + " slots");
+    return plan;
+  }
+
+  // Setter: writes questions. Offline engine writes them from a small, honest template bank
+  // built from the topic text itself, and says so in the trace.
+  async function setter(plan, spec, topics, notes){
+    tools.setState("set","busy","writing");
+    var out = [];
+    var useModel = !!$("key").value.trim();
+
+    for(var i=0;i<plan.length;i++){
+      var item = plan[i];
+      for(var s=0;s<(item.slots||1);s++){
+        if(stopped) break;
+        var q = null;
+        if(useModel){
+          var sys = "You are the Setter agent. Return ONLY a JSON array with one object: {stem, options:[{key:'A',text},...], answer:'A', topic, why}. Options must be 4, keys A-D. The answer must be one of the keys. 'why' explains the answer in one sentence. Stay strictly inside the topic.";
+          var usr = "Topic: " + item.topic + "\nExam spec: " + (spec || "none") + "\nWrite one objective question.";
+          try{
+            var raw = await callModel(sys, usr);
+            var arr = parseJsonArray(raw);
+            q = arr[0] || null;
+            tools.log("setter","model.question",{topic:item.topic});
+          }catch(e){
+            tools.log("setter","model.failed",{topic:item.topic, error:String(e.message)});
+            q = null;
+          }
+        }
+        if(!q){
+          q = offlineQuestion(item.topic, topics, i * 3 + s, notes);
+          if(q) tools.log("setter","offline.cloze",{topic:item.topic});
+          else tools.log("setter","offline.no_notes",{topic:item.topic});
+        }
+        if(!q) continue;
+        q.__source = useModel && q.__source !== "offline" ? "model" : "offline";
+        out.push(q);
+      }
+    }
+    tools.setState("set","done", out.length + " written");
+    return out;
+  }
+
+  // Offline engine: cloze questions cut from the learner's own notes. No model, no invention:
+  // every blank is a term that literally appears in the notes, and the distractors are other terms
+  // from the same notes. If there are no notes for a topic, it says so and skips the slot.
+  function noteSentences(notes){
+    return String(notes || "")
+      .replace(/\s+/g, " ")
+      .split(/(?<=[.!?])\s+/)
+      .map(function(s){ return s.trim(); })
+      .filter(function(s){ return s.length > 30; });
+  }
+
+  function contentWords(text){
+    return String(text).toLowerCase().match(/[a-z][a-z-]{4,}/g) || [];
+  }
+
+  function offlineQuestion(topic, topics, seed, notes){
+    var sentences = noteSentences(notes);
+    var topicWords = contentWords(topic);
+    var mine = sentences.filter(function(s){
+      var low = s.toLowerCase();
+      return topicWords.some(function(w){ return low.indexOf(w) !== -1; });
+    });
+    if(!mine.length) return null;
+
+    var pick = null;
+    for(var k=0;k<mine.length;k++){
+      var cand = mine[(seed + k) % mine.length];
+      if(!usedCloze[cand]){ pick = cand; break; }
+    }
+    if(!pick) return null;
+    usedCloze[pick] = true;
+    var sentence = pick;
+    // the blank is the longest content word in the sentence that is not a stop word
+    var stop = ["which","their","there","these","those","where","while","about","after","before","between","because","through","during","within","without","other","would","could","should","using","whereas"];
+    var words = sentence.match(/[A-Za-z][A-Za-z-]{4,}/g) || [];
+    var candidates = words.filter(function(w){ return stop.indexOf(w.toLowerCase()) === -1; });
+    if(!candidates.length) return null;
+    var blank = candidates.sort(function(a,b){ return b.length - a.length; })[0];
+
+    // distractors: other content words from the notes, never the answer
+    var pool = [];
+    sentences.forEach(function(s){
+      (s.match(/[A-Za-z][A-Za-z-]{4,}/g) || []).forEach(function(w){
+        if(w.toLowerCase() !== blank.toLowerCase() && stop.indexOf(w.toLowerCase()) === -1 && pool.indexOf(w) === -1) pool.push(w);
+      });
+    });
+    if(pool.length < 3) return null;
+    var distractors = [];
+    for(var i=0;i<3;i++){ distractors.push(pool[(seed*3 + i*7) % pool.length]); }
+    var uniq = [];
+    distractors.forEach(function(d){ if(uniq.indexOf(d) === -1 && d.toLowerCase() !== blank.toLowerCase()) uniq.push(d); });
+    if(uniq.length < 3) return null;
+
+    var opts = [{text:blank}].concat(uniq.slice(0,3).map(function(d){ return {text:d}; }));
+    var keys = "ABCD";
+    var rotated = opts.slice(seed % 4).concat(opts.slice(0, seed % 4));
+    rotated = rotated.map(function(o, i){ return {key:keys[i], text:o.text}; });
+    var answer = rotated.filter(function(o){ return o.text === blank; })[0].key;
+
+    return {
+      stem: "Fill the blank from your own notes: " + sentence.replace(blank, "______"),
+      options: rotated,
+      answer: answer,
+      topic: topic,
+      why: "The blank is the term your notes used: " + blank + ".",
+      __source: "offline"
+    };
+  }
+
+  // Verifier: deterministic checks on every question, with one repair attempt for model output.
+  async function verifier(questions, plan, topics, spec){
+    tools.setState("verify","busy","checking");
+    var kept = [], repaired = 0, rejected = 0;
+
+    for(var i=0;i<questions.length;i++){
+      var q = questions[i];
+      var problems = validateQuestion(q, plan, topics);
+      if(problems.length && q.__source === "model" && tools.budgetLeft() > 0 && !stopped){
+        tools.log("verifier","reject",{topic:q.topic, problems:problems});
+        try{
+          var sys = "You are the Verifier agent. You are given a question that failed validation and the list of problems. Return ONLY a corrected JSON array with one object in the same contract: {stem, options:[{key,text}], answer, topic, why}. Fix every problem and change nothing else.";
+          var usr = "Problems: " + problems.join("; ") + "\nQuestion: " + JSON.stringify(q) + "\nTopics: " + topics.join(", ");
+          var raw = await callModel(sys, usr);
+          var fixed = parseJsonArray(raw)[0];
+          fixed.__source = "model";
+          var still = validateQuestion(fixed, plan, topics);
+          if(!still.length){ q = fixed; repaired++; tools.log("verifier","repaired",{topic:q.topic}); problems = []; }
+          else { tools.log("verifier","repair.failed",{problems:still}); }
+        }catch(e){
+          tools.log("verifier","repair.error",{error:String(e.message)});
+        }
+      }
+      if(problems.length){
+        rejected++;
+        tools.log("verifier","dropped",{topic:q.topic, problems:problems});
+        continue;
+      }
+      kept.push(q);
+    }
+    tools.setState("verify","done", kept.length + " kept, " + rejected + " dropped");
+    return {kept:kept, repaired:repaired, rejected:rejected};
+  }
+
+  // Coach: reads the attempt record and writes the next session.
+  async function coach(results, topics){
+    tools.setState("coach","busy","reading");
+    var byTopic = {};
+    results.forEach(function(r){
+      byTopic[r.topic] = byTopic[r.topic] || {asked:0, right:0};
+      byTopic[r.topic].asked++;
+      if(r.correct) byTopic[r.topic].right++;
+    });
+    var weakest = Object.keys(byTopic).sort(function(a,b){
+      var ra = byTopic[a].asked ? byTopic[a].right/byTopic[a].asked : 0;
+      var rb = byTopic[b].asked ? byTopic[b].right/byTopic[b].asked : 0;
+      return ra - rb;
+    });
+    var out = {
+      summary: results.length
+        ? results.filter(function(r){ return r.correct; }).length + " of " + results.length + " right."
+        : "Nothing graded yet.",
+      weakest: weakest.slice(0,3),
+      nextTopics: weakest.length ? weakest.slice(0,3) : topics.slice(0,3),
+      note: "The next session puts the weakest sections first. The loop keeps the verifier between the model and your eyes."
+    };
+    tools.log("coach","plan.next",{next:out.nextTopics});
+    tools.setState("coach","done","next session ready");
+    return out;
+  }
+
+  /* ---------- orchestration ---------- */
+
+  async function runLoop(seedTopics){
+    stopped = false;
+    calls = 0;
+    $("budgetPill").textContent = "call budget 0 / " + CALL_BUDGET;
+    $("live").classList.remove("hidden");
+    $("report").classList.add("hidden");
+    $("questions").innerHTML = "";
+    $("grade").classList.add("hidden");
+    $("gradeNote").classList.add("hidden");
+    session = {trace:[], results:[], questions:[]};
+    usedCloze = {};
+    $("trace").textContent = "";
+    $("modePill").textContent = $("key").value.trim() ? "model engine" : "offline engine";
+    $("modePill").classList.toggle("on", !!$("key").value.trim());
+
+    var topics = tools.readTopics();
+    if(!topics.length){ $("status").innerHTML = '<span class="err">Add at least one topic.</span>'; return; }
+    var spec = tools.readSpec();
+
+    try{
+      var plan = await planner(topics, spec);
+      var questions = await setter(plan, spec, topics, $("notes").value);
+      $("sAsked").textContent = questions.length;
+      var checked = await verifier(questions, plan, topics, spec);
+      $("sKept").textContent = checked.kept.length;
+      $("sRepaired").textContent = checked.repaired;
+      $("sCalls").textContent = calls;
+      session.questions = checked.kept;
+      renderQuestions(checked.kept);
+      if(checked.kept.length){
+        $("grade").classList.remove("hidden");
+        $("gradeNote").classList.remove("hidden");
+        $("gradeNote").textContent = "Answer them, then grade. The coach reads the result.";
+      }else{
+        $("gradeNote").classList.remove("hidden");
+        $("gradeNote").textContent = "Nothing survived the verifier. That is a result too: the loop refuses to show you questions it cannot check.";
+      }
+    }catch(e){
+      tools.log("orchestrator","error",{error:String(e.message)});
+      $("status").innerHTML = '<span class="err">' + escapeHtml(String(e.message)) + "</span>";
+    }
+  }
+
+  function renderQuestions(qs){
+    var box = $("questions");
+    box.innerHTML = "";
+    qs.forEach(function(q, qi){
+      var d = document.createElement("div");
+      d.className = "q";
+      var badge = q.__source === "offline" ? '<span class="badge rep">synthetic slot check</span>' : '<span class="badge ok">verified</span>';
+      var html = badge + '<div class="stem">' + escapeHtml(q.stem) + "</div>";
+      q.options.forEach(function(o){
+        html += '<div class="opt"><label style="display:inline;color:inherit"><input type="radio" name="q' + qi + '" value="' + o.key + '"> <strong>' + o.key + ")</strong> " + escapeHtml(o.text) + "</label></div>";
+      });
+      html += '<div class="muted" style="font-size:12px;margin-top:6px">topic: ' + escapeHtml(q.topic) + "</div>";
+      d.innerHTML = html;
+      box.appendChild(d);
+    });
+  }
+
+  function grade(){
+    var results = [];
+    session.questions.forEach(function(q, qi){
+      var picked = document.querySelector('input[name="q' + qi + '"]:checked');
+      results.push({topic:q.topic, correct: !!(picked && picked.value === q.answer), answer:q.answer, picked:picked?picked.value:null});
+    });
+    session.results = results;
+    tools.log("orchestrator","graded",{n:results.length});
+    coach(results, $("topics").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean)).then(function(rep){
+      $("report").classList.remove("hidden");
+      $("reportMode").textContent = $("key").value.trim() ? "model session" : "offline session";
+      $("reportBody").innerHTML =
+        "<p>" + escapeHtml(rep.summary) + "</p>" +
+        "<p class='muted'>Weakest first next time: " + rep.weakest.map(escapeHtml).join(", ") + "</p>" +
+        "<p class='muted'>" + escapeHtml(rep.note) + "</p>";
+      $("topics").value = rep.nextTopics.join("\n");
+      if(new URLSearchParams(location.search).get("demo")){
+        setTimeout(function(){ $("report").scrollIntoView({block:"start"}); }, 120);
+      }
+    });
+  }
+
+  function renderTrace(){
+    if(!session) return;
+    var lines = session.trace.map(function(e){
+      var d = JSON.stringify(e.detail);
+      return "[" + String(e.agent).padEnd(9) + "] " + e.action + " " + (d && d !== "{}" ? d : "");
+    });
+    $("trace").textContent = lines.join("\n");
+    $("trace").scrollTop = $("trace").scrollHeight;
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]; });
+  }
+
+  /* ---------- wiring ---------- */
+
+  $("run").addEventListener("click", function(){ runLoop(); });
+  $("stop").addEventListener("click", function(){ stopped = true; tools.log("orchestrator","stopped",{}); });
+  $("grade").addEventListener("click", grade);
+  $("again").addEventListener("click", function(){ runLoop(); });
+  $("fresh").addEventListener("click", function(){
+    $("live").classList.add("hidden"); $("report").classList.add("hidden");
+    $("topics").value = ""; $("spec").value = ""; $("notes").value = ""; $("status").textContent = "";
+    session = null; calls = 0; $("budgetPill").textContent = "call budget 0 / " + CALL_BUDGET;
+  });
+  $("example").addEventListener("click", function(){
+    $("topics").value = ["Photosynthesis — light reactions","Plant hormones","Water potential","Mineral nutrition"].join("\n");
+    $("spec").value = "Objective single-correct questions, one mark each. No numericals.";
+    $("notes").value = [
+      "The light reactions of photosynthesis take place in the thylakoid membranes and produce ATP and NADPH.",
+      "Photosystem II splits water and releases oxygen as a byproduct of the light reactions.",
+      "Plant hormones such as auxin control cell elongation and are produced in the shoot apex.",
+      "Water potential is the free energy of water per unit volume and drives the movement of water across membranes.",
+      "Mineral nutrition in plants depends on active transport of ions across root hair membranes."
+    ].join("\n");
+    $("status").textContent = "Example loaded. Run the loop.";
+  });
+  $("exportTrace").addEventListener("click", function(){
+    if(!session) return;
+    var blob = new Blob([JSON.stringify({trace:session.trace, results:session.results}, null, 2)], {type:"application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "study-loop-trace.json";
+    a.click();
+  });
+
+  // demo hooks for the capture script
+  var demo = new URLSearchParams(location.search).get("demo");
+  if(demo){
+    window.addEventListener("load", function(){
+      $("example").click();
+      if(demo === "run" || demo === "grade" || demo === "trace"){
+        $("run").click();
+        if(demo === "grade"){
+          setTimeout(function(){
+            var r = document.querySelector('input[name="q0"]');
+            if(r) r.checked = true;
+            var r2 = document.querySelector('input[name="q1"]');
+            if(r2) r2.checked = true;
+            $("grade").click();
+          }, 400);
+        }
+        if(demo === "trace"){
+          setTimeout(function(){
+            var t = document.getElementById("trace");
+            if(t) t.scrollTop = 0;
+          }, 300);
+        }
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

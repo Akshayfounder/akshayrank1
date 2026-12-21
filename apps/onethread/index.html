@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1013">
+<title>One Thread — one question at a time</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237ce0b3'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#0d1013;--panel:#161c22;--panel2:#1d252d;--line:#2a3540;--ink:#e9eff5;--muted:#93a3b3;--accent:#7ce0b3;--warn:#f0c674;--bad:#f28b82}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+  header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+  h1{font-size:18px;margin:0;letter-spacing:-.2px}
+  .sub{color:var(--muted);font-size:12.5px;margin:0 0 14px}
+  .bar{height:6px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:0 0 14px}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s ease}
+  .stats{display:flex;gap:8px;font-size:12px;color:var(--muted);margin-bottom:12px}
+  .stats span{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 9px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .tag{display:inline-block;font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px;margin-bottom:10px}
+  .q{font-size:19px;line-height:1.42;margin:0 0 4px;letter-spacing:-.1px}
+  .a{display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:14px;font-size:15.5px;color:#dbe6ef;white-space:pre-wrap}
+  .a.open{display:block}
+  .a h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px}
+  .row{display:flex;gap:9px;margin-top:16px;flex-wrap:wrap}
+  button{flex:1 1 auto;min-height:48px;border-radius:11px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:600 15px inherit;cursor:pointer;padding:0 14px}
+  button.primary{background:var(--accent);color:#08211a;border-color:transparent}
+  button.good{border-color:#2f6b52;color:var(--accent)}
+  button.shaky{border-color:#6b5a2f;color:var(--warn)}
+  button.miss{border-color:#6b3430;color:var(--bad)}
+  button:disabled{opacity:.4}
+  .hint{color:var(--muted);font-size:12.5px;margin-top:12px}
+  .nav{display:flex;gap:8px;margin-top:18px}
+  .nav button{min-height:40px;font-size:13px;font-weight:500;color:var(--muted)}
+  textarea{width:100%;min-height:220px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:14px/1.5 ui-monospace,Menlo,monospace}
+  .sheet{position:fixed;inset:0;background:rgba(6,9,12,.72);display:none;align-items:flex-end;justify-content:center;padding:0}
+  .sheet.open{display:flex}
+  .sheet .inner{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:640px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow:auto}
+  .sheet h2{font-size:15px;margin:0 0 10px}
+  .done{text-align:center;padding:26px 6px}
+  .done h2{font-size:20px;margin:0 0 8px}
+  .done p{color:var(--muted);margin:0 0 16px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>One Thread</h1>
+    <span class="stats" id="clock">10:00</span>
+  </header>
+  <p class="sub">One question at a time from your own bank. Answer, reveal, mark what happened. Nothing else on the screen.</p>
+  <div class="bar"><i id="prog"></i></div>
+  <div class="stats">
+    <span id="stDone">0 done</span>
+    <span id="stLeft">0 in bank</span>
+    <span id="stAcc">— right</span>
+  </div>
+
+  <div class="card" id="card">
+    <span class="tag" id="qTag">—</span>
+    <p class="q" id="qText">No questions loaded yet.</p>
+    <div class="a" id="aBox"><h3>Model answer</h3><div id="aText"></div></div>
+    <div class="row" id="actions">
+      <button class="primary" id="reveal">Show the answer</button>
+    </div>
+    <div class="row" id="marks" style="display:none">
+      <button class="good" data-mark="got">Got it</button>
+      <button class="shaky" data-mark="shaky">Shaky</button>
+      <button class="miss" data-mark="miss">Missed</button>
+    </div>
+    <p class="hint" id="hint">Ten minutes is the whole session. Stop when the clock does.</p>
+  </div>
+
+  <div class="nav">
+    <button id="openLoad">Load questions</button>
+    <button id="openData">Export / reset</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="inner" id="sheetInner"></div>
+</div>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var KEY = "onethread.v1";
+  var state = load();
+  var session = { start: Date.now(), minutes: 10, answered: 0, right: 0 };
+  var current = null;
+
+  function load(){
+    try { var raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+    return { cards: [] };
+  }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  function parseBank(text){
+    var out = [], cur = null, mode = null;
+    String(text || "").split(/\r?\n/).forEach(function(line){
+      if (/^Q:\s*/i.test(line)) {
+        if (cur) out.push(cur);
+        cur = { q: line.replace(/^Q:\s*/i, "").trim(), tag: "", a: "" };
+        mode = "q";
+      } else if (cur && /^T:\s*/i.test(line)) {
+        cur.tag = line.replace(/^T:\s*/i, "").trim(); mode = "tag";
+      } else if (cur && /^A:\s*/i.test(line)) {
+        cur.a = line.replace(/^A:\s*/i, ""); mode = "a";
+      } else if (cur) {
+        if (mode === "a") cur.a += "\n" + line;
+        else if (mode === "q" && line.trim()) cur.q += " " + line.trim();
+      }
+    });
+    if (cur) out.push(cur);
+    return out.filter(function(c){ return c.q; }).map(function(c, n){
+      return { id: "c" + n, q: c.q, tag: c.tag || "unfiled", a: c.a.trim(), box: 0, due: 0, seen: 0, right: 0 };
+    });
+  }
+
+  function pick(){
+    var cards = state.cards;
+    if (!cards.length) return null;
+    var now = Date.now();
+    var due = cards.filter(function(c){ return (c.due || 0) <= now; });
+    var pool = (due.length ? due : cards).slice();
+    pool.sort(function(a, b){ return (a.seen || 0) - (b.seen || 0) || (a.box || 0) - (b.box || 0); });
+    return pool[0];
+  }
+
+  function render(){
+    current = pick();
+    $("aBox").classList.remove("open");
+    $("marks").style.display = "none";
+    $("actions").style.display = "flex";
+    $("reveal").disabled = false;
+    if (!current) {
+      $("qTag").textContent = "empty bank";
+      $("qText").textContent = "No questions loaded yet. Tap Load questions and paste a bank in the Q: / T: / A: format.";
+      $("aText").textContent = "";
+      $("reveal").disabled = true;
+      $("hint").textContent = "Ten minutes is the whole session. Stop when the clock does.";
+    } else {
+      $("qTag").textContent = current.tag + (current.seen ? " · seen " + current.seen + " times" : "");
+      $("qText").textContent = current.q;
+      $("aText").textContent = current.a || "(no model answer stored for this one — mark it on what you recalled)";
+      $("hint").textContent = "Say it out loud or write the skeleton first. Then reveal.";
+    }
+    var total = state.cards.length;
+    $("stDone").textContent = session.answered + " done";
+    $("stLeft").textContent = total + " in bank";
+    $("stAcc").textContent = session.answered ? Math.round(session.right / session.answered * 100) + "% right" : "— right";
+    $("prog").style.width = (total ? Math.min(100, (session.answered / Math.max(1, Math.min(total, 12))) * 100) : 0) + "%";
+  }
+
+  $("reveal").onclick = function(){
+    $("aBox").classList.add("open");
+    $("actions").style.display = "none";
+    $("marks").style.display = "flex";
+    $("hint").textContent = "Mark honestly: the schedule only works if the mark is true.";
+  };
+
+  Array.prototype.forEach.call(document.querySelectorAll("#marks button"), function(b){
+    b.onclick = function(){
+      if (!current) return;
+      var mark = b.getAttribute("data-mark");
+      current.seen = (current.seen || 0) + 1;
+      if (mark === "got") { current.right = (current.right || 0) + 1; current.box = Math.min(5, (current.box || 0) + 1); }
+      else if (mark === "shaky") { current.box = Math.max(1, (current.box || 0)); }
+      else { current.box = 0; }
+      var days = [0, 1, 3, 7, 16, 35][current.box] || 0;
+      current.due = Date.now() + (days ? days * 86400000 : 10 * 60000);
+      session.answered++; if (mark === "got") session.right++;
+      save();
+      if (Date.now() - session.start > session.minutes * 60000) { finish(); return; }
+      render();
+    };
+  });
+
+  function finish(){
+    var mins = Math.max(1, Math.round((Date.now() - session.start) / 60000));
+    $("card").innerHTML = '<div class="done"><h2>Session done</h2><p>' + session.answered + ' questions in ' + mins + ' minutes, ' +
+      (session.answered ? Math.round(session.right / session.answered * 100) + '% marked as got it' : 'nothing marked') +
+      '.<br>Come back when the next ones are due.</p><button class="primary" id="again">Another ten minutes</button></div>';
+    $("again").onclick = function(){ location.reload(); };
+  }
+
+  function tick(){
+    var left = session.minutes * 60000 - (Date.now() - session.start);
+    if (left <= 0) { $("clock").textContent = "0:00"; if (!document.getElementById("again") && !document.getElementById("bank")) finish(); return; }
+    var m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+    $("clock").textContent = m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function openSheet(html){ $("sheetInner").innerHTML = html; $("sheet").classList.add("open"); }
+  function closeSheet(){ $("sheet").classList.remove("open"); }
+  $("sheet").onclick = function(e){ if (e.target === $("sheet")) closeSheet(); };
+
+  $("openLoad").onclick = function(){
+    openSheet(
+      '<h2>Load a question bank</h2>' +
+      '<p class="hint" style="margin-top:0">One block per question. A line starting <b>Q:</b> begins a question, <b>T:</b> is the tag, <b>A:</b> begins the model answer. Everything after A: until the next Q: is the answer.</p>' +
+      '<textarea id="bank" placeholder="Q: Explain the role of mycorrhizae in forest soils.&#10;T: Botany I · 2019 · 15 marks&#10;A: The model answer text..."></textarea>' +
+      '<div class="row"><button class="primary" id="doLoad">Replace the bank</button><button id="doAppend">Add to the bank</button></div>' +
+      '<div class="row"><button id="doSample">Load a 3-question sample</button></div>'
+    );
+    $("doLoad").onclick = function(){ var cards = parseBank($("bank").value); if (cards.length) { state = { cards: cards }; save(); session.answered = 0; session.right = 0; closeSheet(); render(); } };
+    $("doAppend").onclick = function(){ var cards = parseBank($("bank").value); if (cards.length) { state.cards = state.cards.concat(cards); save(); closeSheet(); render(); } };
+    $("doSample").onclick = function(){
+      $("bank").value = "Q: What does a spaced schedule change about the way you revise a booklet?\nT: sample · not exam material\nA: It decides when a question comes back, not how many pages you cover. A question you missed returns in minutes; one you got returns in days, then weeks.\n\nQ: Why keep the model answer hidden until you have said your own version out loud?\nT: sample · not exam material\nA: Because reading the answer first replaces recall with recognition. Saying yours first shows what you actually know, so the mark is about you, not about the page.\n\nQ: What is the smallest useful session before a work shift?\nT: sample · not exam material\nA: One question, answered and marked. Ten minutes holds about four. The schedule carries the rest.";
+    };
+  };
+
+  $("openData").onclick = function(){
+    openSheet(
+      '<h2>Your bank</h2>' +
+      '<p class="hint" style="margin-top:0">' + state.cards.length + ' questions stored on this phone only. Copy the JSON out to keep a backup, or paste one back to restore.</p>' +
+      '<textarea id="dump"></textarea>' +
+      '<div class="row"><button class="primary" id="doRestore">Restore from the box</button><button id="doWipe">Erase everything</button></div>'
+    );
+    $("dump").value = JSON.stringify(state.cards, null, 1);
+    $("doRestore").onclick = function(){
+      try { var arr = JSON.parse($("dump").value); if (Array.isArray(arr)) { state = { cards: arr }; save(); closeSheet(); render(); } } catch (e) { alert("That is not valid JSON."); }
+    };
+    $("doWipe").onclick = function(){ if (confirm("Erase every question on this phone?")) { state = { cards: [] }; save(); closeSheet(); render(); } };
+  };
+
+  render();
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

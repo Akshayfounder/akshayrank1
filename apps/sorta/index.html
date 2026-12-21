@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorta — a classifier that learns your study doubts, in the tab</title>
+<style>
+  :root{--bg:#0c1116;--panel:#151c24;--panel2:#1c242f;--line:#28323e;--ink:#e9eef4;--muted:#8b98a8;--accent:#9d7bff;--good:#7ed8a0;--warn:#f0b429;--bad:#f2708a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:1080px;margin:0 auto;padding:22px 20px 6px}
+  h1{margin:0;font-size:21px}
+  .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+  main{max-width:1080px;margin:0 auto;padding:8px 20px 70px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:15px;margin-top:14px}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  textarea{width:100%;min-height:170px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+  button{font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 13px;cursor:pointer}
+  button.primary{background:var(--accent);color:#0d0718;border-color:transparent;font-weight:700}
+  button.ghost{background:transparent}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:8px 0 4px}
+  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .out{margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px;min-height:120px;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+  .chip{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;margin:2px 4px 2px 0;color:var(--muted)}
+  .chip.hit{border-color:var(--accent);color:var(--accent)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:10px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:9px 11px}
+  .stat b{display:block;font-size:17px}
+  .stat span{color:var(--muted);font-size:11.5px}
+  .hint{color:var(--muted);font-size:12.5px}
+  .err{color:var(--bad)}
+  .ok{color:var(--good)}
+  .pred{font-size:14px}
+  .pred b{color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+  th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sorta</h1>
+  <div class="sub">A text classifier that trains on your own study questions, inside this tab. No server, no model download, no account.</div>
+</header>
+<main>
+  <div class="cols">
+    <section class="card">
+      <label for="train">Training examples, one per line: label | question</label>
+      <textarea id="train" spellcheck="false">weak | why does the loop skip the last item
+weak | I still do not get how pointers work
+weak | difference between mitosis and meiosis again
+weak | how do I balance this equation
+weak | why is my recursion never stopping
+strong | I can explain the water cycle from memory
+strong | finished all the integration questions correctly
+strong | I know the three laws and can apply them
+strong | solved the titration numericals without help
+strong | comfortable with the periodic table trends</textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="trainBtn">Train</button>
+        <button class="ghost" id="reset">Reset to example</button>
+        <span class="hint" id="status"></span>
+      </div>
+      <div class="stats">
+        <div class="stat"><b id="sExamples">0</b><span>examples</span></div>
+        <div class="stat"><b id="sLabels">0</b><span>labels</span></div>
+        <div class="stat"><b id="sAcc">-</b><span>holdout accuracy</span></div>
+      </div>
+      <div class="hint" id="accNote" style="margin-top:6px"></div>
+    </section>
+
+    <section class="card">
+      <label for="predict">New questions, one per line</label>
+      <textarea id="predict" spellcheck="false">why does my while loop never end
+I can do the titration sums on my own now
+what is the difference between xylem and phloem</textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="predictBtn">Classify</button>
+        <button class="ghost" id="copy">Copy results</button>
+      </div>
+      <div class="out" id="out">Train first, then classify.</div>
+    </section>
+  </div>
+
+  <section class="card">
+    <strong>What the model learned</strong>
+    <div class="hint" style="margin-bottom:6px">The strongest words for each label, by log-probability. This is a multinomial naive Bayes classifier with Laplace smoothing, trained here in the page.</div>
+    <table id="weights"><thead><tr><th>Label</th><th>Words it looks for</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var model = null;
+
+  var STOP = ("a an the and or but if then than that this these those is are was were be been being of to in on for with without at by from as it its i you he she we they my your our their do does did doing have has had not no so just very really still again how why what when where which who whom".split(" "));
+
+  function tokenize(text){
+    return text.toLowerCase()
+      .replace(/[^a-z0-9\s']/g, " ")
+      .split(/\s+/)
+      .filter(function(t){ return t.length > 1 && STOP.indexOf(t) < 0; });
+  }
+
+  function parseExamples(text){
+    return text.split("\n").map(function(line){
+      var i = line.indexOf("|");
+      if(i < 0) return null;
+      var label = line.slice(0, i).trim(), q = line.slice(i + 1).trim();
+      return label && q ? { label: label, text: q } : null;
+    }).filter(Boolean);
+  }
+
+  function train(examples){
+    var labels = {};
+    var docCount = {};
+    var wordCount = {};
+    var vocab = {};
+    var totalDocs = examples.length;
+
+    examples.forEach(function(ex){
+      labels[ex.label] = true;
+      docCount[ex.label] = (docCount[ex.label] || 0) + 1;
+      wordCount[ex.label] = wordCount[ex.label] || {};
+      tokenize(ex.text).forEach(function(w){
+        vocab[w] = true;
+        wordCount[ex.label][w] = (wordCount[ex.label][w] || 0) + 1;
+      });
+    });
+
+    var vocabSize = Object.keys(vocab).length;
+    var labelList = Object.keys(labels);
+    var totals = {};
+    labelList.forEach(function(l){
+      totals[l] = Object.keys(wordCount[l]).reduce(function(a, w){ return a + wordCount[l][w]; }, 0);
+    });
+
+    return {
+      labels: labelList,
+      vocab: vocab,
+      vocabSize: vocabSize,
+      docCount: docCount,
+      wordCount: wordCount,
+      totals: totals,
+      totalDocs: totalDocs,
+      // P(label)
+      prior: function(l){ return Math.log((docCount[l] || 0) / totalDocs); },
+      // P(word | label) with Laplace smoothing
+      likelihood: function(w, l){
+        var c = (wordCount[l] && wordCount[l][w]) || 0;
+        return Math.log((c + 1) / ((totals[l] || 0) + vocabSize));
+      },
+      // words never seen in training contribute a smoothed floor
+      unknownLogProb: function(l){ return Math.log(1 / ((totals[l] || 0) + vocabSize)); }
+    };
+  }
+
+  function predict(m, text){
+    var tokens = tokenize(text);
+    var scores = {};
+    m.labels.forEach(function(l){
+      var s = m.prior(l);
+      tokens.forEach(function(w){
+        s += (m.vocab[w] ? m.likelihood(w, l) : m.unknownLogProb(l));
+      });
+      scores[l] = s;
+    });
+    // softmax for readable confidence
+    var max = Math.max.apply(null, m.labels.map(function(l){ return scores[l]; }));
+    var exp = {};
+    var sum = 0;
+    m.labels.forEach(function(l){ exp[l] = Math.exp(scores[l] - max); sum += exp[l]; });
+    var ranked = m.labels.map(function(l){ return { label: l, p: exp[l] / sum }; })
+      .sort(function(a, b){ return b.p - a.p; });
+    return { ranked: ranked, tokens: tokens };
+  }
+
+  function holdout(examples){
+    if(examples.length < 6) return null;
+    var byLabel = {};
+    examples.forEach(function(ex){ (byLabel[ex.label] = byLabel[ex.label] || []).push(ex); });
+    var labels = Object.keys(byLabel);
+    if(labels.length < 2) return null;
+    if(labels.some(function(l){ return byLabel[l].length < 2; })) return null;
+
+    var trainSet = [], testSet = [];
+    labels.forEach(function(l){
+      var arr = byLabel[l];
+      testSet.push(arr[arr.length - 1]);
+      trainSet = trainSet.concat(arr.slice(0, arr.length - 1));
+    });
+
+    var m = train(trainSet);
+    var correct = 0;
+    testSet.forEach(function(ex){
+      var r = predict(m, ex.text);
+      if(r.ranked[0].label === ex.label) correct++;
+    });
+    return { correct: correct, total: testSet.length };
+  }
+
+  function topWords(m, label, n){
+    var words = Object.keys(m.wordCount[label] || {});
+    return words.map(function(w){
+      return { w: w, score: m.likelihood(w, label) };
+    }).sort(function(a, b){ return b.score - a.score; }).slice(0, n);
+  }
+
+  function trainNow(){
+    var examples = parseExamples($("train").value);
+    if(examples.length < 2){
+      $("status").innerHTML = '<span class="err">Give at least two examples, as label | question.</span>';
+      model = null;
+      return;
+    }
+    var labels = {};
+    examples.forEach(function(e){ labels[e.label] = true; });
+    if(Object.keys(labels).length < 2){
+      $("status").innerHTML = '<span class="err">Give at least two different labels, or there is nothing to tell apart.</span>';
+      model = null;
+      return;
+    }
+    model = train(examples);
+    $("sExamples").textContent = examples.length;
+    $("sLabels").textContent = model.labels.length;
+
+    var h = holdout(examples);
+    if(h){
+      $("sAcc").textContent = Math.round(100 * h.correct / h.total) + "%";
+      $("accNote").textContent = "Held out the last example of each label, trained on the rest, and got " + h.correct + " of " + h.total + " right.";
+    } else {
+      $("sAcc").textContent = "-";
+      $("accNote").textContent = "Need at least two examples per label before a holdout check is meaningful.";
+    }
+    $("status").innerHTML = '<span class="ok">Trained.</span>';
+    renderWeights();
+  }
+
+  function renderWeights(){
+    var body = $("weights").querySelector("tbody");
+    body.innerHTML = "";
+    if(!model) return;
+    model.labels.forEach(function(l){
+      var tr = document.createElement("tr");
+      var words = topWords(model, l, 6).map(function(o){ return '<span class="chip hit">' + esc(o.w) + "</span>"; }).join("");
+      tr.innerHTML = "<td><b>" + esc(l) + "</b><br><span class='hint'>" + model.docCount[l] + " examples</span></td><td>" + words + "</td>";
+      body.appendChild(tr);
+    });
+  }
+
+  function classify(){
+    if(!model){
+      $("out").innerHTML = '<span class="err">Train the model first.</span>';
+      return;
+    }
+    var lines = $("predict").value.split("\n").map(function(l){ return l.trim(); }).filter(Boolean);
+    if(!lines.length){
+      $("out").innerHTML = '<span class="err">Add at least one question to classify.</span>';
+      return;
+    }
+    $("out").innerHTML = "";
+    var results = [];
+    lines.forEach(function(line){
+      var r = predict(model, line);
+      var top = r.ranked[0];
+      var second = r.ranked[1];
+      var margin = second ? Math.round((top.p - second.p) * 100) : 100;
+      var div = document.createElement("div");
+      div.className = "pred";
+      div.innerHTML = esc(line) + "<br><b>" + esc(top.label) + "</b> " +
+        Math.round(top.p * 100) + "%" + (second ? " (next: " + esc(second.label) + " " + Math.round(second.p * 100) + "%)" : "") +
+        '<div class="hint">' + (margin < 15 ? "Close call, worth checking by hand." : "Clear enough.") + "</div>";
+      $("out").appendChild(div);
+      results.push(line + " -> " + top.label + " (" + Math.round(top.p * 100) + "%)");
+    });
+    $("out").setAttribute("data-copy", results.join("\n"));
+  }
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]; }); }
+
+  $("trainBtn").onclick = trainNow;
+  $("predictBtn").onclick = classify;
+  $("copy").onclick = function(){
+    var t = $("out").getAttribute("data-copy");
+    if(!t) return;
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t);
+    }
+  };
+  $("reset").onclick = function(){
+    $("train").value = document.getElementById("train").defaultValue || $("train").value;
+    model = null;
+    $("sExamples").textContent = "0"; $("sLabels").textContent = "0"; $("sAcc").textContent = "-";
+    $("weights").querySelector("tbody").innerHTML = "";
+    $("out").textContent = "Train first, then classify.";
+  };
+
+  // train on load so the page is useful immediately
+  trainNow();
+  var demo = new URLSearchParams(location.search).get("demo");
+  if(demo === "predict"){ classify(); }
+})();
+</script>
+</body>
+</html>

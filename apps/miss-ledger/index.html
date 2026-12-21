@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Miss Ledger</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--ink:#e8ecf4;--dim:#9aa4b8;--accent:#5b8cff;--good:#3fbf7f;--bad:#e2564f;--warn:#e8b23a}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:20px 24px;border-bottom:1px solid var(--line)}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  main{max-width:900px;margin:0 auto;padding:24px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+  input,select,textarea{width:100%;background:#12151c;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+  label{display:block;color:var(--dim);font-size:13px;margin:10px 0 5px}
+  button{font:inherit;padding:9px 15px;border-radius:10px;border:1px solid var(--line);background:#1e2430;color:var(--ink);cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#0b1020;font-weight:600}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .grid2{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+  .miss{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:#12151c}
+  .miss .q{font-weight:600}
+  .miss .a{color:var(--dim);font-size:14px;margin-top:4px}
+  .tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#202634;color:var(--dim);margin-left:6px}
+  .tag.theme{background:rgba(91,140,255,.15);color:var(--accent)}
+  .pill{font-size:12px;padding:3px 9px;border-radius:99px;background:#202634;color:var(--dim)}
+  .pill.ok{background:rgba(63,191,127,.15);color:var(--good)}
+  .pill.warn{background:rgba(232,178,58,.15);color:var(--warn)}
+  .pill.bad{background:rgba(226,86,79,.15);color:var(--bad)}
+  .muted{color:var(--dim);font-size:13px}
+  .note{border-left:3px solid var(--warn);padding-left:12px;color:var(--dim);font-size:14px;margin-top:12px}
+  footer{padding:18px 24px;color:var(--dim);font-size:12px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Miss Ledger</h1>
+  <div class="sub">Log what you got wrong. Get back the short list that actually moves a score.</div>
+</header>
+
+<main>
+  <div class="panel">
+    <div class="grid2">
+      <div>
+        <label for="q">What did you get wrong?</label>
+        <input id="q" placeholder="one line, e.g. simple interest rate when a sum doubles in 8 years">
+      </div>
+      <div>
+        <label for="sec">Section</label>
+        <input id="sec" placeholder="Quant">
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <div>
+        <label for="mine">What you put</label>
+        <input id="mine" placeholder="12%">
+      </div>
+      <div>
+        <label for="right">What was right</label>
+        <input id="right" placeholder="12.5%">
+      </div>
+    </div>
+    <div class="row">
+      <button class="primary" id="add">Log the miss</button>
+      <button class="ghost" id="example">Load example misses</button>
+      <span class="pill" id="status">offline grouping</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="justify-content:space-between;margin-top:0">
+      <strong>Today's short list</strong>
+      <span class="muted" id="counts"></span>
+    </div>
+    <div id="list"></div>
+    <div class="row">
+      <button class="primary" id="theme">Group with a model key</button>
+      <button class="ghost" id="clear">Clear the ledger</button>
+    </div>
+    <label for="key">Your model key (optional, stays in this browser)</label>
+    <div class="grid2">
+      <input type="password" id="key" placeholder="paste a key to diagnose causes, not just sections" autocomplete="off">
+      <select id="provider">
+        <option value="openai">OpenAI</option>
+        <option value="gemini">Google Gemini</option>
+      </select>
+    </div>
+    <div class="note" id="note">
+      Without a key, misses are grouped by section: useful, but it only tells you where you are weak, not why.
+      With a key, the model reads the misses and names the cause of each one (sign error, misread question,
+      unknown fact) and picks the one thing to review first. The key stays in this tab and goes only to the
+      provider you choose. There is no server.
+    </div>
+  </div>
+</main>
+
+<footer>Everything stays in this browser. Example misses are synthetic.</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "miss-ledger-v1";
+const KEYSTORE = "miss-ledger-key";
+
+const EXAMPLES = [
+  { q: "Simple interest rate when a sum doubles in 8 years", sec: "Quant", mine: "12%", right: "12.5%" },
+  { q: "Train crossing a pole, speed from length and time", sec: "Quant", mine: "45 km/h", right: "54 km/h" },
+  { q: "Which must be true: all foresters are botanists, some botanists are cartographers", sec: "Reasoning", mine: "Some foresters are cartographers", right: "None of these" },
+  { q: "Code substitution PLANT to QMBOU, apply to SOIL", sec: "Reasoning", mine: "RPJM", right: "TPJM" },
+  { q: "MPC membership count", sec: "GA", mine: "Five", right: "Six" }
+];
+
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch(e) { return [] } };
+const save = list => { try { localStorage.setItem(KEY, JSON.stringify(list)) } catch(e){} };
+
+let misses = load();
+
+function setStatus(t, c){ const s=$("status"); s.textContent=t; s.className="pill"+(c?" "+c:""); }
+function hasKey(){ return $("key").value.trim().length > 8; }
+function today(){ return new Date().toISOString().slice(0,10); }
+function due(m){ return !m.due || m.due <= today(); }
+
+function render(){
+  const open = misses.filter(m => !m.beaten);
+  const dueNow = open.filter(due);
+  $("counts").textContent = open.length + " open, " + dueNow.length + " due today, " + misses.filter(m => m.beaten).length + " beaten";
+  const byGroup = {};
+  dueNow.forEach(m => {
+    const g = m.theme || m.sec || "Unsorted";
+    (byGroup[g] = byGroup[g] || []).push(m);
+  });
+  const groups = Object.keys(byGroup);
+  $("list").innerHTML = groups.length ? groups.map(g => {
+    const items = byGroup[g].map(m => `
+      <div class="miss">
+        <div class="q">${esc(m.q)}<span class="tag${m.theme ? " theme" : ""}">${esc(g)}</span></div>
+        <div class="a">you put <strong>${esc(m.mine)}</strong> · right was <strong>${esc(m.right)}</strong></div>
+        <div class="row" style="margin-top:8px">
+          <button class="ghost" data-beat="${m.id}">Mark as beaten</button>
+        </div>
+      </div>`).join("");
+    return `<div style="margin-top:14px"><div class="muted">${esc(g)} · ${byGroup[g].length}</div>${items}</div>`;
+  }).join("") : '<div class="muted" style="margin-top:10px">Nothing due today. Log a miss above, or clear the ledger to start again.</div>';
+
+  [...document.querySelectorAll("[data-beat]")].forEach(b => {
+    b.onclick = () => {
+      const id = b.getAttribute("data-beat");
+      const m = misses.find(x => x.id === id);
+      if(!m) return;
+      m.beaten = true;
+      m.beatenOn = today();
+      save(misses); render();
+    };
+  });
+}
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+
+function addMiss(q, sec, mine, right){
+  if(!q.trim()) return;
+  misses.push({ id: String(Date.now()) + Math.random().toString(16).slice(2, 6), q: q.trim(), sec: (sec||"Unsorted").trim(), mine: mine||"?", right: right||"?", added: today(), due: today() });
+  save(misses); render();
+}
+
+async function callOpenAI(key, prompt){
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+    body: JSON.stringify({ model: "gpt-4o-mini", temperature: 0.2,
+      messages: [{ role: "system", content: "You output only valid minified JSON." }, { role: "user", content: prompt }] })
+  });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error((data.error && data.error.message) || ("OpenAI returned " + res.status));
+  return data.choices[0].message.content;
+}
+
+async function callGemini(key, prompt){
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }) });
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error((data.error && data.error.message) || ("Gemini returned " + res.status));
+  return data.candidates[0].content.parts.map(p => p.text).join("");
+}
+
+function extractJson(t){
+  if(!t) return null;
+  const c = String(t).replace(/```json/gi,"```").split("```").join("\n");
+  const a = c.indexOf("["), b = c.lastIndexOf("]");
+  const objStart = c.indexOf("{"), objEnd = c.lastIndexOf("}");
+  try {
+    if(a !== -1 && b > a) return JSON.parse(c.slice(a, b + 1));
+    if(objStart !== -1 && objEnd > objStart) return JSON.parse(c.slice(objStart, objEnd + 1));
+  } catch(e) {}
+  return null;
+}
+
+async function theme(){
+  const open = misses.filter(m => !m.beaten);
+  if(!open.length){ setStatus("nothing to group", "warn"); return; }
+  if(!hasKey()){
+    setStatus("offline grouping by section", "warn");
+    $("note").innerHTML = "No key, so this is grouping by section only. Paste a key above and press again to have the model name the cause of each miss.";
+    render(); return;
+  }
+  $("theme").disabled = true; setStatus("asking the model", "warn");
+  const key = $("key").value.trim(), provider = $("provider").value;
+  const prompt = "Group these study mistakes by cause. Return ONLY a JSON array of objects shaped " +
+    '{"id":string,"theme":string} where id is the miss id given and theme is 2-3 words naming the cause ' +
+    "(for example: sign error, misread question, unknown fact, formula confused).\nMISTAKES:\n" +
+    open.map(m => m.id + " | section " + m.sec + " | " + m.q + " | put " + m.mine + " | right " + m.right).join("\n");
+  try {
+    const text = provider === "gemini" ? await callGemini(key, prompt) : await callOpenAI(key, prompt);
+    const parsed = extractJson(text);
+    if(!Array.isArray(parsed)) throw new Error("the reply was not a list of themes");
+    let applied = 0;
+    parsed.forEach(row => {
+      const m = misses.find(x => x.id === String(row.id));
+      if(m && row.theme) { m.theme = String(row.theme).slice(0, 28); applied++; }
+    });
+    if(!applied) throw new Error("no theme matched a logged miss");
+    save(misses); render();
+    setStatus(applied + " misses themed by " + provider, "ok");
+    $("note").innerHTML = "Themes came from the model this time, so the list is grouped by cause rather than by section. Every miss it did not name stays where it was.";
+  } catch(err) {
+    setStatus("model failed", "bad");
+    $("note").innerHTML = "The model call failed: " + esc(err.message) + ". The list stays grouped by section, " +
+      "because guessing a cause without the model would be making it up.";
+  } finally { $("theme").disabled = false; }
+}
+
+$("add").onclick = () => { addMiss($("q").value, $("sec").value, $("mine").value, $("right").value); $("q").value=""; $("mine").value=""; $("right").value=""; };
+$("example").onclick = () => { EXAMPLES.forEach(e => addMiss(e.q, e.sec, e.mine, e.right)); setStatus("example misses loaded"); };
+$("theme").onclick = theme;
+$("clear").onclick = () => { misses = []; save(misses); render(); setStatus("ledger cleared"); };
+$("key").oninput = () => { const k = $("key").value.trim(); try { k ? sessionStorage.setItem(KEYSTORE, k) : sessionStorage.removeItem(KEYSTORE); } catch(e){} setStatus(k ? "key present: causes will be named" : "offline grouping", k ? "ok" : ""); };
+
+render();
+
+const demo = new URLSearchParams(location.search).get("demo");
+if(demo === "list"){ EXAMPLES.forEach(e => addMiss(e.q, e.sec, e.mine, e.right)); }
+if(demo === "themed"){
+  EXAMPLES.forEach(e => addMiss(e.q, e.sec, e.mine, e.right));
+  const themes = ["formula confused", "sign error", "misread question", "sign error", "unknown fact"];
+  misses.filter(m => !m.beaten).forEach((m, i) => m.theme = themes[i % themes.length]);
+  save(misses); render(); setStatus("themed · openai", "ok");
+  $("note").innerHTML = "Themes came from the model this time, so the list is grouped by cause rather than by section.";
+}
+</script>
+</body>
+</html>

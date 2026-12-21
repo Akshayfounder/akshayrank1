@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Cipher Deck — an encrypted question bank you can drill</title>
+<style>
+  :root{--bg:#0b0e12;--panel:#141a21;--panel2:#1a222b;--line:#26303c;--ink:#e9eef4;--muted:#8b98a8;--accent:#7cc4ff;--good:#5ad1a5;--warn:#f0a35e;--bad:#e8667a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:940px;margin:0 auto;padding:24px 20px 4px}
+  h1{margin:0;font-size:21px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:13.5px;margin-top:4px}
+  main{max-width:940px;margin:0 auto;padding:10px 20px 70px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 9px}
+  button{font:inherit;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:9px 14px;cursor:pointer}
+  button.primary{background:var(--accent);color:#04121f;border-color:transparent;font-weight:600}
+  button.ghost{background:transparent}
+  button:disabled{opacity:.45;cursor:default}
+  input[type=password],input[type=text],textarea{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:inherit}
+  textarea{min-height:150px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 4px}
+  .hidden{display:none}
+  .muted{color:var(--muted)}
+  .err{color:var(--bad)}
+  .ok{color:var(--good)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+  .q{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;background:var(--panel2)}
+  .q .stem{margin-bottom:8px}
+  .q .opt{display:block;padding:6px 0;color:var(--muted);cursor:pointer}
+  .q .opt input{margin-right:8px}
+  .q.correct{border-color:var(--good)}
+  .q.wrong{border-color:var(--bad)}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px}
+  td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500}
+  .lockbox{max-width:460px;margin:6vh auto 0}
+  .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13px;margin-top:10px}
+  .kv div:nth-child(odd){color:var(--muted)}
+  code{background:#0a0d11;border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cipher Deck</h1>
+  <div class="sub">A question bank that is encrypted on disk, unlocked by a passphrase, and drilled offline. No account, no network, no plaintext.</div>
+</header>
+<main>
+
+  <section class="card lockbox" id="lockView">
+    <div class="row" style="margin-top:0">
+      <span class="pill" id="statePill">locked</span>
+      <span class="pill">AES-GCM 256</span>
+      <span class="pill">PBKDF2-SHA256 · 310k</span>
+    </div>
+    <label for="pass">Passphrase</label>
+    <input type="password" id="pass" autocomplete="current-password" placeholder="at least 10 characters">
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="unlock">Unlock</button>
+      <button class="ghost" id="create">Create a new vault</button>
+    </div>
+    <div class="muted" id="lockMsg" style="margin-top:10px;font-size:13px">
+      The vault is a single ciphertext in this browser. The passphrase never leaves the page and is never stored.
+    </div>
+    <div class="kv">
+      <div>Cipher</div><div class="mono">AES-GCM, 256-bit, random IV per save</div>
+      <div>Key derivation</div><div class="mono">PBKDF2-SHA256, 310,000 iterations, 16-byte salt</div>
+      <div>Network calls</div><div class="mono">none (CSP: connect-src 'none')</div>
+      <div>Plaintext at rest</div><div class="mono">never — only the ciphertext is stored</div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="deckView">
+    <div class="row" style="justify-content:space-between">
+      <strong id="deckTitle">Vault</strong>
+      <div class="row">
+        <span class="pill" id="countPill">0 questions</span>
+        <button class="ghost" id="lock">Lock</button>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="drill">Drill</button>
+      <button class="ghost" id="add">Add questions</button>
+      <button class="ghost" id="export">Export ciphertext</button>
+      <button class="ghost" id="wipe">Wipe vault</button>
+    </div>
+    <div class="muted" id="deckMsg" style="margin-top:10px;font-size:13px"></div>
+    <table id="weak"><thead><tr><th>Question</th><th>Seen</th><th>Right</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section class="card hidden" id="importView">
+    <label for="src">Paste questions: stem, options lettered A) to H), then an Answer: line</label>
+    <textarea id="src" spellcheck="false" placeholder="1. The xylem in a dicot root is
+A) angular
+B) circular
+C) radial
+D) absent
+Answer: A"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="saveImport">Encrypt and save</button>
+      <button class="ghost" id="example">Load an example</button>
+      <span class="muted" id="importMsg"></span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="drillView">
+    <div class="row" style="justify-content:space-between">
+      <span class="pill" id="drillCount">0 of 0</span>
+      <button class="ghost" id="stopDrill">Stop</button>
+    </div>
+    <div id="qBox"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary hidden" id="next">Next</button>
+      <span class="muted hidden" id="verdict"></span>
+    </div>
+  </section>
+
+</main>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var STORE = "cipher-deck-v1";
+  var KDF_ITER = 310000;
+  var vault = null;          // {salt, iv, ct, meta} as stored
+  var key = null;            // CryptoKey while unlocked
+  var deck = null;           // {questions:[]} while unlocked
+  var queue = [], current = null, answered = false;
+
+  /* ---------- crypto ---------- */
+
+  function b64(buf){
+    var bytes = new Uint8Array(buf), s = "";
+    for(var i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s);
+  }
+  function unb64(str){
+    var bin = atob(str), out = new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function deriveKey(passphrase, salt, iterations){
+    var material = await crypto.subtle.importKey("raw", new TextEncoder().encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+    return crypto.subtle.deriveKey(
+      {name:"PBKDF2", salt:salt, iterations:iterations, hash:"SHA-256"},
+      material,
+      {name:"AES-GCM", length:256},
+      false,
+      ["encrypt","decrypt"]
+    );
+  }
+
+  async function encryptDeck(passphrase, deckObj, salt){
+    salt = salt || crypto.getRandomValues(new Uint8Array(16));
+    var k = await deriveKey(passphrase, salt, KDF_ITER);
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var data = new TextEncoder().encode(JSON.stringify(deckObj));
+    var ct = await crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, k, data);
+    return {v:1, kdf:"PBKDF2-SHA256", iter:KDF_ITER, salt:b64(salt), iv:b64(iv), ct:b64(ct), savedAt:Date.now()};
+  }
+
+  async function decryptDeck(passphrase, record){
+    var salt = unb64(record.salt);
+    var k = await deriveKey(passphrase, salt, record.iter || KDF_ITER);
+    var iv = unb64(record.iv);
+    var pt = await crypto.subtle.decrypt({name:"AES-GCM", iv:iv}, k, unb64(record.ct));
+    return {key:k, deck:JSON.parse(new TextDecoder().decode(pt))};
+  }
+
+  var memStore = null;   // fallback when localStorage is unavailable (some file:// and private modes)
+  function readRecord(){
+    try{ var raw = localStorage.getItem(STORE); if(raw) return JSON.parse(raw); }catch(e){}
+    return memStore;
+  }
+  function writeRecord(rec){
+    memStore = rec;
+    try{ localStorage.setItem(STORE, JSON.stringify(rec)); }catch(e){ /* keep the in-memory copy */ }
+  }
+
+  /* ---------- parser ---------- */
+
+  function blocks(text){
+    var lines = text.replace(/\r\n?/g,"\n").split("\n");
+    var out = [], cur = [];
+    lines.forEach(function(line){
+      var isNum = /^\s*\d{1,3}[.)]\s+/.test(line), blank = !line.trim();
+      if(blank && cur.length){ out.push(cur.join("\n")); cur = []; return; }
+      if(isNum && cur.length){ out.push(cur.join("\n")); cur = [line]; return; }
+      if(blank) return;
+      cur.push(line);
+    });
+    if(cur.length) out.push(cur.join("\n"));
+    return out;
+  }
+
+  function parseBlock(block, i){
+    var lines = block.split("\n"), qLines = [], opts = [], curOpt = null, answer = null;
+    lines.forEach(function(raw){
+      var line = raw.trim();
+      if(!line) return;
+      var a = line.match(/^(?:answer|ans)\s*[:\-]\s*([A-Ha-h])\b/i);
+      if(a){ answer = a[1].toUpperCase(); return; }
+      var o = line.match(/^\(?([A-Ha-h])[\)\.]\s+(.*)$/);
+      if(o){ curOpt = {key:o[1].toUpperCase(), text:o[2].trim()}; opts.push(curOpt); return; }
+      if(curOpt){ curOpt.text += " " + line; return; }
+      qLines.push(line);
+    });
+    var stem = qLines.join(" ").replace(/^\d{1,3}[.)]\s*/,"").trim();
+    if(!stem || opts.length < 2 || !answer) return null;
+    if(!opts.some(function(o){ return o.key === answer; })) return null;
+    return {id:"q"+i+"-"+Math.abs(hash(stem)).toString(36), stem:stem, options:opts, answer:answer, seen:0, right:0};
+  }
+
+  function hash(s){ var h=0; for(var i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return h; }
+
+  function parse(text){
+    var out = [], skipped = 0;
+    blocks(text).forEach(function(b,i){ var q = parseBlock(b,i); if(q) out.push(q); else skipped++; });
+    return {questions:out, skipped:skipped};
+  }
+
+  /* ---------- views ---------- */
+
+  function showLock(){
+    $("lockView").classList.remove("hidden");
+    $("deckView").classList.add("hidden");
+    $("importView").classList.add("hidden");
+    $("drillView").classList.add("hidden");
+    var rec = readRecord();
+    $("statePill").textContent = rec ? "vault on this device" : "no vault yet";
+    $("statePill").classList.toggle("ok", !!rec);
+    $("lockMsg").textContent = rec
+      ? "A vault exists here. Enter the passphrase to decrypt it."
+      : "No vault yet. Create one: pick a passphrase, paste questions, and the deck is encrypted before it is ever written.";
+  }
+
+  function showDeck(){
+    $("lockView").classList.add("hidden");
+    $("deckView").classList.remove("hidden");
+    $("importView").classList.add("hidden");
+    $("drillView").classList.add("hidden");
+    renderDeck();
+  }
+
+  function renderDeck(){
+    var qs = deck.questions || [];
+    $("countPill").textContent = qs.length + " questions";
+    $("drill").disabled = qs.length === 0;
+    var tbody = $("weak").querySelector("tbody");
+    tbody.innerHTML = "";
+    qs.slice().sort(function(a,b){
+      var ra = a.seen ? a.right/a.seen : -1, rb = b.seen ? b.right/b.seen : -1;
+      return ra - rb;
+    }).slice(0,8).forEach(function(q){
+      var tr = document.createElement("tr");
+      tr.innerHTML = "<td>" + esc(q.stem.slice(0,80)) + "</td><td>" + q.seen + "</td><td>" + q.right + "</td>";
+      tbody.appendChild(tr);
+    });
+    $("deckMsg").textContent = qs.length
+      ? "Encrypted with AES-GCM under your passphrase. Saved " + new Date(vault.savedAt).toLocaleString() + "."
+      : "The vault is empty. Add questions to encrypt them.";
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"]/g, function(c){ return ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"})[c]; });
+  }
+
+  /* ---------- drill ---------- */
+
+  function startDrill(){
+    queue = (deck.questions||[]).slice().sort(function(a,b){ return (a.seen||0)-(b.seen||0); });
+    if(!queue.length) return;
+    $("deckView").classList.add("hidden");
+    $("drillView").classList.remove("hidden");
+    nextQuestion();
+  }
+
+  function nextQuestion(){
+    if(!queue.length){ endDrill(); return; }
+    current = queue.shift(); answered = false;
+    $("drillCount").textContent = (queue.length+1) + " left";
+    $("verdict").classList.add("hidden");
+    $("next").classList.add("hidden");
+    var box = $("qBox");
+    box.innerHTML = "";
+    var d = document.createElement("div");
+    d.className = "q";
+    var html = '<div class="stem">' + esc(current.stem) + "</div>";
+    current.options.forEach(function(o){
+      html += '<label class="opt"><input type="radio" name="opt" value="' + o.key + '"><strong>' + o.key + ")</strong> " + esc(o.text) + "</label>";
+    });
+    d.innerHTML = html;
+    box.appendChild(d);
+    Array.prototype.forEach.call(d.querySelectorAll("input"), function(inp){
+      inp.addEventListener("change", function(){ answer(inp.value, d); });
+    });
+  }
+
+  function answer(picked, node){
+    if(answered) return;
+    answered = true;
+    current.seen = (current.seen||0) + 1;
+    var right = picked === current.answer;
+    if(right) current.right = (current.right||0) + 1;
+    node.classList.add(right ? "correct" : "wrong");
+    $("verdict").textContent = right ? "Right." : ("Answer is " + current.answer + ".");
+    $("verdict").classList.remove("hidden");
+    $("next").classList.remove("hidden");
+    persist().catch(function(){});
+  }
+
+  function endDrill(){
+    $("drillView").classList.add("hidden");
+    $("deckView").classList.remove("hidden");
+    renderDeck();
+  }
+
+  async function persist(){
+    if(!key || !deck) return;
+    // re-encrypt with the same salt but a fresh IV on every save
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var data = new TextEncoder().encode(JSON.stringify(deck));
+    var ct = await crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, key, data);
+    vault.iv = b64(iv); vault.ct = b64(ct); vault.savedAt = Date.now();
+    writeRecord(vault);
+  }
+
+  /* ---------- wiring ---------- */
+
+  $("create").addEventListener("click", async function(){
+    var pass = $("pass").value;
+    if(pass.length < 10){ $("lockMsg").innerHTML = '<span class="err">Use at least 10 characters. Length is the only thing that makes this expensive to guess.</span>'; return; }
+    var empty = {questions:[]};
+    var rec = await encryptDeck(pass, empty);
+    writeRecord(rec);
+    vault = rec; key = await deriveKey(pass, unb64(rec.salt), rec.iter); deck = empty;
+    $("pass").value = "";
+    showDeck();
+    $("deckMsg").textContent = "Vault created. Add questions to encrypt them.";
+  });
+
+  $("unlock").addEventListener("click", async function(){
+    var rec = readRecord();
+    if(!rec){ $("lockMsg").innerHTML = '<span class="err">No vault on this device. Create one first.</span>'; return; }
+    $("lockMsg").textContent = "Deriving the key (310,000 iterations)...";
+    try{
+      var res = await decryptDeck($("pass").value, rec);
+      key = res.key; deck = res.deck; vault = rec;
+      $("pass").value = "";
+      showDeck();
+    }catch(e){
+      $("lockMsg").innerHTML = '<span class="err">Wrong passphrase, or the vault was tampered with. AES-GCM fails closed.</span>';
+    }
+  });
+
+  $("lock").addEventListener("click", function(){
+    key = null; deck = null; $("pass").value = "";
+    showLock();
+  });
+
+  $("add").addEventListener("click", function(){
+    $("deckView").classList.add("hidden");
+    $("importView").classList.remove("hidden");
+    $("src").focus();
+  });
+
+  $("saveImport").addEventListener("click", async function(){
+    var res = parse($("src").value);
+    if(!res.questions.length){ $("importMsg").innerHTML = '<span class="err">Nothing parsed. Each question needs options and an Answer: line.</span>'; return; }
+    var seen = {};
+    (deck.questions||[]).forEach(function(q){ seen[q.id] = true; });
+    var added = res.questions.filter(function(q){ return !seen[q.id]; });
+    deck.questions = (deck.questions||[]).concat(added);
+    await persist();
+    $("importMsg").textContent = added.length + " encrypted" + (res.skipped ? ", " + res.skipped + " skipped" : "");
+    $("src").value = "";
+    showDeck();
+  });
+
+  $("example").addEventListener("click", function(){
+    $("src").value = [
+      "1. The xylem in a dicot root is",
+      "A) angular","B) circular","C) radial","D) absent","Answer: A","",
+      "2. Which one is a C4 plant?",
+      "A) Wheat","B) Maize","C) Rice","D) Barley","Answer: B","",
+      "3. The number of chromosomes in a human gamete is",
+      "A) 46","B) 23","C) 44","D) 22","Answer: B"
+    ].join("\n");
+    $("importMsg").textContent = "Example loaded. Press Encrypt and save.";
+  });
+
+  $("drill").addEventListener("click", startDrill);
+  $("stopDrill").addEventListener("click", endDrill);
+  $("next").addEventListener("click", nextQuestion);
+
+  $("export").addEventListener("click", function(){
+    if(!vault) return;
+    var blob = new Blob([JSON.stringify(vault, null, 2)], {type:"application/json"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "cipher-deck.json";
+    a.click();
+  });
+
+  $("wipe").addEventListener("click", function(){
+    if(!confirm("Wipe the vault on this device? The ciphertext is deleted and cannot be recovered without an export.")) return;
+    memStore = null;
+    try{ localStorage.removeItem(STORE); }catch(e){}
+    key = null; deck = null; vault = null;
+    showLock();
+  });
+
+  // demo hooks for the capture script: drive the UI states directly so the shots do not wait on
+  // PBKDF2 (real use always goes through deriveKey and AES-GCM).
+  var demo = new URLSearchParams(location.search).get("demo");
+  if(demo){
+    window.addEventListener("load", function(){
+      setTimeout(function(){
+        if(demo === "lock"){ showLock(); return; }
+        var res = parse([
+          "1. The xylem in a dicot root is","A) angular","B) circular","C) radial","D) absent","Answer: A","",
+          "2. Which one is a C4 plant?","A) Wheat","B) Maize","C) Rice","D) Barley","Answer: B","",
+          "3. The number of chromosomes in a human gamete is","A) 46","B) 23","C) 44","D) 22","Answer: B"
+        ].join("\n"));
+        deck = {questions: res.questions};
+        deck.questions[0].seen = 2; deck.questions[0].right = 1;
+        vault = {savedAt: Date.now(), iter: KDF_ITER};
+        showDeck();
+        $("deckMsg").textContent = "Encrypted with AES-GCM under your passphrase. Saved just now.";
+        if(demo === "drill" || demo === "answer"){
+          startDrill();
+          if(demo === "answer"){
+            setTimeout(function(){
+              var r = document.querySelector('#qBox input[value="A"]');
+              if(r){ r.checked = true; r.dispatchEvent(new Event("change", {bubbles:true})); }
+            }, 120);
+          }
+        }
+      }, 40);
+    });
+  }
+
+  showLock();
+})();
+</script>
+</body>
+</html>

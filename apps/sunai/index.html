@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunai — revision you can hear</title>
+<style>
+  :root{--bg:#0b0f14;--panel:#141b23;--panel2:#1b232d;--line:#27313d;--ink:#e8eef5;--muted:#8b98a8;--accent:#7cc4ff;--good:#84d68a;--warn:#f0b429;--bad:#f2708a}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:960px;margin:0 auto;padding:24px 20px 6px}
+  h1{margin:0;font-size:22px}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  main{max-width:960px;margin:0 auto;padding:8px 20px 70px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+  textarea{width:100%;min-height:150px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace}
+  button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:11px 16px;cursor:pointer}
+  button.primary{background:var(--accent);color:#04121d;border-color:transparent;font-weight:700}
+  button.big{font-size:17px;padding:14px 20px}
+  button:disabled{opacity:.45;cursor:default}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .stage{margin-top:14px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:18px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+  .q{font-size:20px;line-height:1.4}
+  .a{font-size:16px;color:var(--good)}
+  .meta{color:var(--muted);font-size:13px}
+  .hint{color:var(--muted);font-size:13px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+  input[type=range]{width:220px}
+  .pill{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;color:var(--muted)}
+  .err{color:var(--bad)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sunai</h1>
+  <div class="sub">Paste your questions, press start, and revise with your ears. No screen needed once it is running, no data, no account.</div>
+</header>
+<main>
+  <section class="card">
+    <label for="data">Questions and answers, one per line as: question | answer</label>
+    <textarea id="data" spellcheck="false">What drives water up the xylem? | Transpiration pull, where evaporation at the leaves lowers pressure and cohesion holds the water column together.
+Where does the light reaction happen? | On the thylakoid membranes inside the chloroplast.
+What does RuBisCO do? | It fixes carbon dioxide onto RuBP, the first step of the Calvin cycle.
+Why do plants wilt? | They lose turgor pressure when water loss beats water uptake.</textarea>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="pause">Seconds to answer out loud before the answer is read</label>
+        <input id="pause" type="range" min="2" max="20" value="8">
+        <span class="pill" id="pauseVal">8s</span>
+      </div>
+      <div>
+        <label for="rate">Reading speed</label>
+        <input id="rate" type="range" min="60" max="130" value="95">
+        <span class="pill" id="rateVal">0.95</span>
+      </div>
+      <div>
+        <label for="repeat">Repeat each question</label>
+        <input id="repeat" type="checkbox">
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row">
+      <button class="primary big" id="start">Start</button>
+      <button id="pauseBtn" disabled>Pause</button>
+      <button id="skip" disabled>Skip</button>
+      <button id="stop" disabled>Stop</button>
+      <span class="meta" id="status">Ready.</span>
+    </div>
+    <div class="stage">
+      <div class="meta" id="counter">0 of 0</div>
+      <div class="q" id="question">Press start when you are ready.</div>
+      <div class="a" id="answer"></div>
+      <div class="hint" id="phase"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <span class="hint">If your device has no voice installed, Sunai says so instead of failing silently.</span>
+      <span class="hint" id="voiceInfo"></span>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var synth = window.speechSynthesis || null;
+  var queue = [];
+  var index = 0;
+  var paused = false;
+  var stopped = true;
+  var timer = null;
+  var currentUtterance = null;
+  var phase = "idle";
+
+  function parse(text){
+    return text.split("\n").map(function(line){
+      var i = line.indexOf("|");
+      if(i < 0){ var t = line.trim(); return t ? { q: t, a: "" } : null; }
+      var q = line.slice(0, i).trim(), a = line.slice(i + 1).trim();
+      return q ? { q: q, a: a } : null;
+    }).filter(Boolean);
+  }
+
+  function pickVoice(){
+    if(!synth) return null;
+    var voices = synth.getVoices() || [];
+    var english = voices.filter(function(v){ return /^en/i.test(v.lang); });
+    return english[0] || voices[0] || null;
+  }
+
+  function speak(text, onEnd){
+    if(!synth){ onEnd(); return; }
+    var u = new SpeechSynthesisUtterance(text);
+    var v = pickVoice();
+    if(v) u.voice = v;
+    u.rate = parseInt($("rate").value, 10) / 100;
+    u.pitch = 1;
+    u.onend = function(){ if(!paused) onEnd(); };
+    u.onerror = function(){ if(!paused) onEnd(); };
+    currentUtterance = u;
+    synth.speak(u);
+  }
+
+  function setPhase(text){ $("phase").textContent = text; }
+
+  function show(i){
+    if(i >= queue.length){ finish(); return; }
+    index = i;
+    var card = queue[i];
+    $("counter").textContent = (i + 1) + " of " + queue.length;
+    $("question").textContent = card.q;
+    $("answer").textContent = "";
+    setPhase("Question " + (i + 1) + " of " + queue.length + ". Answer out loud.");
+    speak(card.q, function(){
+      if($("repeat").checked){
+        speak(card.q, function(){ waitThenAnswer(card); });
+      } else {
+        waitThenAnswer(card);
+      }
+    });
+  }
+
+  function waitThenAnswer(card){
+    var wait = parseInt($("pause").value, 10) * 1000;
+    setPhase("Your turn. " + (wait / 1000) + " seconds, then the answer is read.");
+    timer = setTimeout(function(){
+      if(stopped || paused) return;
+      $("answer").textContent = card.a || "(no answer written for this one)";
+      setPhase("Answer.");
+      speak(card.a || "No answer written for this one.", function(){
+        if(stopped || paused) return;
+        timer = setTimeout(function(){ if(!stopped && !paused) show(index + 1); }, 700);
+      });
+    }, wait);
+  }
+
+  function finish(){
+    phase = "done";
+    $("question").textContent = "That is the whole set.";
+    $("answer").textContent = "";
+    setPhase("Done. Press start to run it again.");
+    $("counter").textContent = queue.length + " of " + queue.length;
+    resetButtons();
+  }
+
+  function resetButtons(){
+    stopped = true; paused = false;
+    $("start").disabled = false;
+    $("pauseBtn").disabled = true;
+    $("skip").disabled = true;
+    $("stop").disabled = true;
+    $("pauseBtn").textContent = "Pause";
+  }
+
+  function clearTimers(){
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(synth) synth.cancel();
+  }
+
+  $("start").onclick = function(){
+    queue = parse($("data").value);
+    if(!queue.length){
+      $("status").innerHTML = '<span class="err">Add at least one line as question | answer.</span>';
+      return;
+    }
+    if(!synth){
+      $("status").innerHTML = '<span class="err">This browser has no speech support, so Sunai cannot read aloud here.</span>';
+      return;
+    }
+    clearTimers();
+    stopped = false; paused = false;
+    $("status").textContent = "Running. Put the phone down and listen.";
+    $("start").disabled = true;
+    $("pauseBtn").disabled = false;
+    $("skip").disabled = false;
+    $("stop").disabled = false;
+    show(0);
+  };
+
+  $("pauseBtn").onclick = function(){
+    if(stopped) return;
+    paused = !paused;
+    if(paused){
+      synth.pause();
+      if(timer){ clearTimeout(timer); timer = null; }
+      $("pauseBtn").textContent = "Resume";
+      setPhase("Paused.");
+    } else {
+      $("pauseBtn").textContent = "Pause";
+      synth.resume();
+      var card = queue[index];
+      setPhase("Back to it.");
+      if(card && !$("answer").textContent){
+        waitThenAnswer(card);
+      } else {
+        show(index + 1);
+      }
+    }
+  };
+
+  $("skip").onclick = function(){
+    if(stopped) return;
+    clearTimers();
+    show(index + 1);
+  };
+
+  $("stop").onclick = function(){
+    clearTimers();
+    resetButtons();
+    $("status").textContent = "Stopped.";
+    $("question").textContent = "Stopped. Press start to run it again.";
+    $("answer").textContent = "";
+    setPhase("");
+  };
+
+  $("pause").addEventListener("input", function(){ $("pauseVal").textContent = this.value + "s"; });
+  $("rate").addEventListener("input", function(){ $("rateVal").textContent = (this.value / 100).toFixed(2); });
+
+  function voiceStatus(){
+    if(!synth){ $("voiceInfo").innerHTML = '<span class="err">No speech support in this browser.</span>'; return; }
+    var v = pickVoice();
+    $("voiceInfo").textContent = v ? ("Reading with: " + v.name) : "No voice installed yet.";
+  }
+  if(synth){
+    voiceStatus();
+    if(typeof synth.onvoiceschanged !== "undefined"){ synth.onvoiceschanged = voiceStatus; }
+  } else {
+    voiceStatus();
+  }
+})();
+</script>
+</body>
+</html>
