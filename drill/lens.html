@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lens</title>
+<style>
+:root{--bg:#f6f7f9;--ink:#14181d;--mut:#5b6670;--card:#fff;--line:#dde3e8;--acc:#0f4c5c;--good:#1c7a4a;--bad:#a3232b}
+@media (prefers-color-scheme: dark){:root{--bg:#0f1418;--ink:#e9eef1;--mut:#9fb2bd;--card:#161d23;--line:#2a3740;--acc:#7fd0e0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:10px 10px 14px}
+h1{font-size:15px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:11.5px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0}
+.lab{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:8px 0 2px}
+.btn{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin:4px 6px 4px 0;font:inherit;font-size:12.5px;color:inherit;cursor:pointer}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+html[data-theme="dark"] .btn.primary{color:#08181d}
+.chip{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;color:var(--mut);margin:0 4px 4px 0}
+.term{font-weight:600;font-size:14.5px}
+.fb{border-left:3px solid var(--acc);padding:1px 0 1px 9px;margin:6px 0;font-size:13px}
+.ids{font-size:11.5px;color:var(--mut);word-break:break-word}
+.mini{font-size:11.5px;color:var(--mut)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.row:last-child{border-bottom:0}
+.hide{display:none!important}
+input[type=text]{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:inherit;font:inherit}
+</style></head><body>
+<h1 id="h">Lens</h1>
+<p class="sub" id="sub">Runs off your own bank. No model call, no account.</p>
+<div id="out"></div>
+
+<div class="card" id="deckbox">
+  <div class="term">Revision deck <span class="mini" id="deckcount"></span></div>
+  <div id="deck"></div>
+  <button class="btn" onclick="exportDeck()">Copy deck JSON</button>
+  <button class="btn" onclick="exportNotes()">Copy terms to author</button>
+  <textarea id="copybox" class="hide" style="width:100%;min-height:70px;margin-top:6px;font:11px/1.4 ui-monospace,monospace"></textarea>
+</div>
+
+<div class="card">
+  <div class="term">Put the lens on your bookmarks bar</div>
+  <div class="mini" style="margin:4px 0 6px">Drag this link to the bookmarks bar once. Then select a term or a paragraph on any page and tap it. The panel opens over the page; the page itself does not move.</div>
+  <a class="btn primary" id="bm" href="#" onclick="return false">Open lens</a>
+  <button class="btn" onclick="copyBM()">Copy bookmarklet code</button>
+  <div class="mini" id="bmtxt" style="word-break:break-all;margin-top:6px"></div>
+</div>
+
+<script>
+const GS={'Polity & Governance':'GS-II','Economy':'GS-III','Environment & Ecology':'GS-III','Science & Technology':'GS-III','Geography':'GS-I','Modern History':'GS-I','Art & Culture':'GS-I'};
+const GLAD=[1,3,7,21];
+const DKEY='lensdeck.v1', NKEY='lensnotes.v1';
+let IDX=null;
+try{if(window.parent&&window.parent!==window)window.parent.postMessage({lensReady:1},'*')}catch(e){}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function deck(){try{return JSON.parse(localStorage.getItem(DKEY)||'{}')}catch(e){return{}}}
+function saveDeck(d){try{localStorage.setItem(DKEY,JSON.stringify(d))}catch(e){}}
+function notes(){try{return JSON.parse(localStorage.getItem(NKEY)||'[]')}catch(e){return[]}}
+function saveNotes(n){try{localStorage.setItem(NKEY,JSON.stringify(n))}catch(e){}}
+function selection(){const h=location.hash.replace(/^#/,'');try{return decodeURIComponent(h)}catch(e){return h}}
+
+async function boot(){
+  try{const r=await fetch('lens-index.json',{cache:'no-cache'});IDX=await r.json()}
+  catch(e){$('out').innerHTML='<div class="card">The index did not load. Open this page from the same site as the drill app, and reload once.</div>';return}
+  const text=selection().trim();
+  if(!text){$('h').textContent='Lens';$('sub').textContent='Select a term on any page, then tap the bookmarklet. Index: '+Object.keys(IDX).length+' terms from your bank.';renderDeck();return}
+  render(text);
+  renderDeck();
+}
+
+function matches(text){
+  const low=' '+text.toLowerCase().replace(/[^a-z0-9&'’\- ]/g,' ').replace(/\s+/g,' ')+' ';
+  const hits=[];
+  for(const k in IDX){
+    if(k.length<4)continue;
+    if(low.indexOf(' '+k+' ')>=0||low.indexOf(' '+k+'s ')>=0){hits.push([k,IDX[k]])}
+  }
+  hits.sort((a,b)=>b[0].length-a[0].length||b[1].n-a[1].n);
+  const out=[];const seen=new Set();
+  for(const [k,v] of hits){
+    if(out.length>=3)break;
+    if(seen.has(v.d))continue;
+    seen.add(v.d);out.push([k,v]);
+  }
+  return out;
+}
+
+function render(text){
+  $('h').textContent='Lens';
+  $('sub').textContent='Selection: '+text.slice(0,140)+(text.length>140?'…':'');
+  const hits=matches(text);
+  if(!hits.length){
+    $('out').innerHTML='<div class="card"><div class="term">The corpus has not covered this</div>'+
+      '<div class="mini" style="margin-top:4px">No item in the bank tests this term, so there is no exam meaning to give you. I will not invent one.</div>'+
+      '<button class="btn primary" onclick="noteIt()">Note it for authoring</button>'+
+      '<div class="mini" id="noted"></div></div>';
+    return;
+  }
+  $('out').innerHTML=hits.map(([k,v])=>panel(k,v)).join('');
+}
+
+function panel(k,v){
+  const gs=GS[v.s]||'GS-II';
+  const d=deck();const saved=!!d[v.d];
+  return '<div class="card">'+
+   '<div class="term">'+esc(v.d)+'</div>'+
+   '<div style="margin:3px 0 6px"><span class="chip">'+esc(v.s)+'</span><span class="chip">'+esc(gs)+'</span><span class="chip">'+esc(v.k)+'</span></div>'+
+   ((v.q&&v.q.length)?'<div class="lab">What your bank asks about it</div>'+v.q.map(function(q){return '<div class="fb">'+esc(q)+'</div>'}).join(''):'')+
+   (v.w?'<div class="lab">The trap to watch</div><div class="fb">'+esc(v.w)+'</div>':'')+
+   '<div class="lab">How many questions touch it</div><div>'+v.n+' in the bank'+(v.n>v.ids.length?' (showing '+v.ids.length+')':'')+'</div>'+
+   '<div class="ids">'+v.ids.join(', ')+'</div>'+
+   '<button class="btn primary" onclick="saveTerm(\''+esc(v.d).replace(/'/g,"\\'")+'\')">'+(saved?'In the deck':'Save to revision deck')+'</button>'+
+   '</div>';
+}
+
+function saveTerm(term){
+  const d=deck();
+  if(!d[term]){d[term]={at:Date.now(),step:0,due:Date.now(),seen:0};saveDeck(d)}
+  renderDeck();render(selection());
+}
+function advance(term){
+  const d=deck();const r=d[term];if(!r)return;
+  r.seen=(r.seen||0)+1;
+  if(r.seen>=2){delete d[term];saveDeck(d);renderDeck();return}
+  r.step=Math.min((r.step||0)+1,GLAD.length-1);
+  r.due=Date.now()+GLAD[r.step]*864e5;
+  saveDeck(d);renderDeck();
+}
+function dropTerm(term){const d=deck();delete d[term];saveDeck(d);renderDeck()}
+function renderDeck(){
+  const d=deck();const terms=Object.keys(d);
+  $('deckcount').textContent=terms.length?'· '+terms.length+' saved':'· empty';
+  $('deck').innerHTML=terms.length?terms.map(t=>{
+    const r=d[t];const due=new Date(r.due||0);const now=Date.now();
+    const state=(r.due||0)<=now?'due now':'due '+due.toLocaleDateString();
+    return '<div class="row"><span>'+esc(t)+'<br><span class="mini">step '+((r.step||0)+1)+' of 4 · '+state+'</span></span>'+
+      '<span><button class="btn" onclick="advance(\''+esc(t).replace(/'/g,"\\'")+'\')">Reviewed</button>'+
+      '<button class="btn" onclick="dropTerm(\''+esc(t).replace(/'/g,"\\'")+'\')">Remove</button></span></div>';
+  }).join(''):'<div class="mini">Nothing saved yet. Save a term and it comes back in a day, then three, then seven, then twenty-one.</div>';
+}
+function noteIt(){
+  const t=selection().trim().slice(0,120);if(!t)return;
+  const n=notes();if(!n.includes(t))n.push(t);saveNotes(n);
+  $('noted').textContent='Noted: '+t+'. It is on the authoring list, exportable below.';
+}
+function showCopy(txt){
+  const b=$('copybox');b.classList.remove('hide');b.value=txt;b.focus();b.select();
+  try{document.execCommand('copy')}catch(e){}
+}
+function exportDeck(){showCopy(JSON.stringify({kind:'lensdeck',at:new Date().toISOString(),terms:deck()},null,1))}
+function exportNotes(){showCopy(JSON.stringify({kind:'lensnotes',at:new Date().toISOString(),terms:notes()},null,1))}
+
+const BM="javascript:(function(){var s=String(window.getSelection?window.getSelection():'').trim();if(!s){alert('Select a term or a paragraph first.');return}var u='https://akshayfounder.github.io/prelims-drill/lens.html?v=3#'+encodeURIComponent(s.slice(0,900));var id='lensov';var old=document.getElementById(id);if(old)old.remove();var oldx=document.getElementById(id+'x');if(oldx)oldx.remove();var ok=false;function h(e){if(e&&e.data&&e.data.lensReady){ok=true;window.removeEventListener('message',h)}}window.addEventListener('message',h);var f=document.createElement('iframe');f.id=id;f.src=u;f.style.cssText='position:fixed;z-index:2147483647;top:10px;right:10px;width:390px;height:78vh;max-width:96vw;border:1px solid #dde3e8;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.28);background:#fff';document.documentElement.appendChild(f);var x=document.createElement('button');x.id=id+'x';x.textContent='×';x.style.cssText='position:fixed;z-index:2147483648;top:14px;right:14px;width:28px;height:28px;border-radius:50%;border:1px solid #dde3e8;background:#fff;font:18px/1 sans-serif;cursor:pointer';x.onclick=function(){f.remove();x.remove()};document.documentElement.appendChild(x);setTimeout(function(){if(ok)return;f.remove();x.remove();window.removeEventListener('message',h);var w=window.open(u,'lenswin','width=430,height=800,left='+Math.max(0,screen.width-460)+',top=60');if(!w){alert('This page blocks the in-page lens. Allow pop-ups for this site, then tap the lens again.')}},1600)})();";
+function copyBM(){$('bmtxt').textContent=BM;showCopy(BM)}
+(function(){const a=$('bm');a.href=BM;a.setAttribute('onclick','');a.textContent='Open lens'})();
+boot();
+window.addEventListener('hashchange',()=>{if(IDX)render(selection())});
+</script>
+</body></html>
