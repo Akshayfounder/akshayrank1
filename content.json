@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T02:12:59+05:30",
+  "updated": "2026-12-22T06:05:25+05:30",
   "note": "One entry per item. Append new material here; the pages read this file. type is one of: drill, app, pyq, notes, booklet, pib, digest, interview. date is YYYY-MM-DD. An item with no url lives in the private library: it is listed by title and date and is not linked.",
   "items": [
     {
@@ -187,8 +187,8 @@
       "title": "Prelims drill",
       "subject": "Prelims",
       "type": "drill",
-      "date": "2026-12-21",
-      "summary": "3,015 questions, offline, one at a time. Spaced repetition decides what comes back and a mastery map scores each subskill out of five.",
+      "date": "2026-12-22",
+      "summary": "3,030 questions, offline, one at a time. July 2026 is complete; the in-app gap queue is live. Spaced repetition decides what comes back and a mastery map scores each subskill out of five.",
       "url": "/drill/",
       "label": "On this site"
     },
@@ -311,6 +311,166 @@
       "summary": "Six new questions on drug-control institutions, NIIF, NCB reporting, civil-registration data, the dark web and international AI cooperation.",
       "label": "6 questions",
       "url": "https://akshayfounder.github.io/prelims-drill/"
+    },
+    {
+      "id": "notes-pmfby-2026-12-22",
+      "title": "Overview of Pradhan Mantri Fasal Bima Yojana",
+      "subject": "Agriculture",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-gender-mainstreaming-2026-12-22",
+      "title": "Gender Mainstreaming and Gender Sensitization",
+      "subject": "Gender and development",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-farming-systems-2026-12-22",
+      "title": "Farming Systems Approach",
+      "subject": "Agriculture",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-bamboo-2026-12-22",
+      "title": "Identification Cultivation and Management of Bamboo",
+      "subject": "Forestry",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-gsm-2026-12-22",
+      "title": "Access 2G GSM Air Interface",
+      "subject": "Science and Technology",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-4g-core-2026-12-22",
+      "title": "4G Core Architecture",
+      "subject": "Science and Technology",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "notes-islamic-esg-2026-12-22",
+      "title": "ESG Standards and Practices for Islamic Financial Institutions",
+      "subject": "Economy and finance",
+      "type": "notes",
+      "date": "2026-12-22",
+      "summary": "Course notes paired with the certificate issued on 22 December 2026.",
+      "label": "Certificate + notes",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2024-english-filed-2026-12-22",
+      "title": "IFoS Mains 2024 General English",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2024 General English paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2024-general-knowledge-filed-2026-12-22",
+      "title": "IFoS Mains 2024 General Knowledge",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2024 General Knowledge paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2023-english-filed-2026-12-22",
+      "title": "IFoS Mains 2023 General English",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2023 General English paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2023-general-knowledge-filed-2026-12-22",
+      "title": "IFoS Mains 2023 General Knowledge",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2023 General Knowledge paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2022-english-filed-2026-12-22",
+      "title": "IFoS Mains 2022 General English",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2022 General English paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2022-general-knowledge-filed-2026-12-22",
+      "title": "IFoS Mains 2022 General Knowledge",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2022 General Knowledge paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2021-english-filed-2026-12-22",
+      "title": "IFoS Mains 2021 General English",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2021 General English paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "ifos-mains-2021-general-knowledge-filed-2026-12-22",
+      "title": "IFoS Mains 2021 General Knowledge",
+      "subject": "IFoS Mains",
+      "type": "pyq",
+      "date": "2026-12-22",
+      "summary": "IFoS Mains 2021 General Knowledge paper filed on 22 December 2026.",
+      "label": "Filed paper",
+      "private": true
+    },
+    {
+      "id": "prelims-drill-lens-2026-12-22",
+      "title": "Prelims drill lens",
+      "subject": "Prelims",
+      "type": "app",
+      "date": "2026-12-22",
+      "summary": "A browser bookmarklet for opening a revision deck on selected terms or paragraphs; indexed against 1,447 terms from the question bank.",
+      "url": "https://akshayfounder.github.io/prelims-drill/lens.html",
+      "label": "Lens"
     }
   ]
 }
