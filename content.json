@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T06:05:25+05:30",
+  "updated": "2026-12-23T01:02:00+05:30",
   "note": "One entry per item. Append new material here; the pages read this file. type is one of: drill, app, pyq, notes, booklet, pib, digest, interview. date is YYYY-MM-DD. An item with no url lives in the private library: it is listed by title and date and is not linked.",
   "items": [
     {
@@ -471,6 +471,46 @@
       "summary": "A browser bookmarklet for opening a revision deck on selected terms or paragraphs; indexed against 1,447 terms from the question bank.",
       "url": "https://akshayrank1.duckdns.org/drill/lens.html",
       "label": "Lens"
+    },
+    {
+      "id": "prelims-pyq-set-2026-12-23",
+      "title": "Prelims PYQ set, 23 December 2026",
+      "subject": "Prelims",
+      "type": "pyq",
+      "date": "2026-12-23",
+      "summary": "Day 8 of the daily set: 50 UPSC Prelims GS1 questions from the 2011-2020 pool, no repeats of the first seven days, credited against the released UPSC keys, all four options explained, answer key on its own page.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "mains-digest-2026-12-23",
+      "title": "Mains news digest, 23 December 2026",
+      "subject": "Current affairs",
+      "type": "digest",
+      "date": "2026-12-23",
+      "summary": "News of 22 December: five depth cards, the editorial ledger (read 6, written 5, skipped 2), 11 dated pointers, three RBI banking lines and 12 practice questions with hints.",
+      "label": "Word + PDF",
+      "private": true
+    },
+    {
+      "id": "pib-2026-12-22",
+      "title": "PIB daily notes, 22 December 2026",
+      "subject": "Current affairs",
+      "type": "pib",
+      "date": "2026-12-22",
+      "summary": "The night's PIB deep dive: the day's releases with the syllabus link beside each one and the background a first reading assumes.",
+      "label": "A4 PDF",
+      "private": true
+    },
+    {
+      "id": "current-365-november-2026",
+      "title": "Current 365 editorials, November 2026",
+      "subject": "Current affairs",
+      "type": "notes",
+      "date": "2026-12-20",
+      "summary": "November's Current 365 editorials as exam-ready notes: one-liners, key numbers, Prelims fodder, Mains angles, cross-editorial threads, a quick-recall sheet and a solo test.",
+      "label": "Google Doc",
+      "private": true
     }
   ]
 }
